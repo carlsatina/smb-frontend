@@ -35,6 +35,10 @@
                             <mdicon name="moped-outline" size="16" />
                             Sales channels
                         </button>
+                        <button class="st-sidebar-item" :class="{ 'is-active': activeSection === 'discounts' }" @click="activeSection = 'discounts'">
+                            <mdicon name="sale-outline" size="16" />
+                            Discounts
+                        </button>
                         <button class="st-sidebar-item" :class="{ 'is-active': activeSection === 'catalog' }" @click="activeSection = 'catalog'">
                             <mdicon name="format-list-bulleted" size="16" />
                             Catalog defaults
@@ -112,10 +116,6 @@
                                     <label class="st-field">
                                         Tax rate (%)
                                         <input v-model.number="storeForm.defaultTaxRate" type="number" min="0" max="100" step="0.01" placeholder="0" :disabled="!canEdit" />
-                                    </label>
-                                    <label class="st-field">
-                                        Senior/PWD Discount (%)
-                                        <input v-model.number="storeForm.defaultDiscount" type="number" min="0" max="100" step="0.01" placeholder="0" :disabled="!canEdit" />
                                     </label>
                                     <label class="st-field">
                                         Supply costs in profit
@@ -302,6 +302,18 @@
                                 </p>
                             </div>
                             <SalesChannelsPanel :can-edit="canEdit" />
+                        </section>
+
+                        <!-- ── Discounts ── -->
+                        <section v-if="activeSection === 'discounts' && currentStore" class="st-section">
+                            <div class="st-section-header">
+                                <h2 class="st-section-title">Discounts</h2>
+                                <p class="st-section-sub">
+                                    Discounts cashiers can give at the POS, on individual items or the whole sale.
+                                    Senior Citizen and PWD follow the law: VAT is removed first, then 20% off.
+                                </p>
+                            </div>
+                            <DiscountTypesPanel :can-edit="canEdit" />
                         </section>
 
                         <!-- ── Roles & permissions ── -->
@@ -695,6 +707,7 @@ import {
 import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import RolePermissionsPanel from '@/components/RolePermissionsPanel.vue';
 import SalesChannelsPanel from '@/components/SalesChannelsPanel.vue';
+import DiscountTypesPanel from '@/components/DiscountTypesPanel.vue';
 import MemberPermissionsModal from '@/components/MemberPermissionsModal.vue';
 import McpAccessPanel from '@/components/McpAccessPanel.vue';
 
@@ -751,7 +764,7 @@ const allPaymentMethods = [
     { value: 'OTHER', label: 'Other' },
 ];
 
-const activeSection = ref<'profile' | 'payment' | 'channels' | 'catalog' | 'team' | 'permissions' | 'ai' | 'mcp' | 'danger'>('profile');
+const activeSection = ref<'profile' | 'payment' | 'channels' | 'discounts' | 'catalog' | 'team' | 'permissions' | 'ai' | 'mcp' | 'danger'>('profile');
 
 const isSaving = ref(false);
 const isCatalogSaving = ref(false);

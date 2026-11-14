@@ -6,6 +6,40 @@ export type SaleItemInput = {
     unitPrice: number;
     discount?: number;
     tax?: number;
+    // Points at a LINE entry in `discounts`; the server prices that line.
+    discountRef?: string;
+};
+
+export type SaleDiscountInput = {
+    ref: string;
+    discountTypeId: string;
+    scope: 'LINE' | 'SALE';
+    holderName?: string | null;
+    holderIdNumber?: string | null;
+    // Whole-sale Senior/PWD on a group meal.
+    dinerCount?: number;
+    holderCount?: number;
+};
+
+export type SaleDiscountDetail = {
+    id: string;
+    // Send back unchanged when editing so the discount keeps its original rate.
+    ref: string;
+    discountTypeId: string;
+    scope: 'LINE' | 'SALE';
+    code: string;
+    name: string;
+    method: 'PERCENT' | 'FIXED';
+    value: number;
+    removesVat: boolean;
+    holderName: string | null;
+    // Masked (****1234) unless you can edit sales.
+    holderIdNumber: string | null;
+    dinerCount: number | null;
+    holderCount: number | null;
+    // Discount given, excluding VAT removed.
+    amount: number;
+    vatRemoved: number;
 };
 
 export type SaleSummaryItem = {
@@ -50,6 +84,9 @@ export type SaleDetailItem = {
     total: number;
     // Store price at the time of sale (unitPrice - basePrice = channel markup).
     basePrice?: number | null;
+    discountRef?: string;
+    vatRemoved?: number;
+    vatExemptSales?: number;
     product?: {
         id: string;
         name: string;
@@ -81,6 +118,10 @@ export type SaleDetail = {
         email: string;
     } | null;
     items: SaleDetailItem[];
+    // `discount` already includes vatRemoved (it is the total reduction from subtotal).
+    discounts?: SaleDiscountDetail[];
+    vatRemoved?: number;
+    vatExemptSales?: number;
 };
 
 type ListSalesResponse = {
@@ -124,7 +165,14 @@ export const getSale = async (storeId: string, saleId: string) => {
 
 export const finalizeSale = async (
     storeId: string,
-    payload: { items: SaleItemInput[]; paymentMethod: string; orderType?: string; customDate?: string; channel?: string | null }
+    payload: {
+        items: SaleItemInput[];
+        paymentMethod: string;
+        orderType?: string;
+        customDate?: string;
+        channel?: string | null;
+        discounts?: SaleDiscountInput[];
+    }
 ) => {
     return apiClient.request<{ sale: SaleDetail }>(`/api/v1/stores/${storeId}/sales/finalize`, {
         method: 'POST',
@@ -135,7 +183,7 @@ export const finalizeSale = async (
 export const updateSale = async (
     storeId: string,
     saleId: string,
-    payload: { items: SaleItemInput[]; paymentMethod: string; orderType: string }
+    payload: { items: SaleItemInput[]; paymentMethod: string; orderType: string; discounts?: SaleDiscountInput[] }
 ) => {
     return apiClient.request<{ sale: SaleDetail }>(`/api/v1/stores/${storeId}/sales/${saleId}`, {
         method: 'PATCH',

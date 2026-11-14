@@ -764,11 +764,16 @@ const escapeHtml = (value: string) =>
 const buildReceiptMarkup = (sale: SaleDetail) => {
     const receiptNumber = sale.receiptNumber ? `#${sale.receiptNumber}` : '—';
     const cashier = sale.cashier?.fullName || sale.cashier?.email || '—';
+    const discountsByRef = new Map((sale.discounts ?? []).map((entry) => [entry.ref, entry]));
     const itemRows = sale.items
         .map(
             (item) => `
                 <tr>
-                    <td>${escapeHtml(item.name)}</td>
+                    <td>${escapeHtml(item.name)}${
+                        item.discountRef && discountsByRef.get(item.discountRef)
+                            ? `<div class="item-note">${escapeHtml(discountsByRef.get(item.discountRef)!.code)} · less ${formatMoney(item.discount)}</div>`
+                            : ''
+                    }</td>
                     <td>${item.qty}x</td>
                     <td>${formatMoney(item.unitPrice)}</td>
                     <td style="text-align:right;">${formatMoney(item.total)}</td>
@@ -776,9 +781,29 @@ const buildReceiptMarkup = (sale: SaleDetail) => {
             `
         )
         .join('');
-    const discountRow =
-        sale.discount > 0
-            ? `<div class="summary-row"><span>Discount</span><span>-${formatMoney(sale.discount)}</span></div>`
+    // Configured discounts (Senior/PWD…) list each holder; older sales show one total.
+    const configured = sale.discounts ?? [];
+    const discountRow = configured.length
+        ? configured
+              .map((entry) => {
+                  const share = entry.scope === 'SALE' && entry.dinerCount ? ` (${entry.holderCount}/${entry.dinerCount} diners)` : '';
+                  const holder = [entry.holderName, entry.holderIdNumber ? `ID ${entry.holderIdNumber}` : '']
+                      .filter(Boolean)
+                      .join(' · ');
+                  return `<div class="summary-row"><span>${escapeHtml(entry.name)} discount${escapeHtml(share)}</span><span>-${formatMoney(entry.amount)}</span></div>${
+                      holder ? `<div class="summary-note">${escapeHtml(holder)}</div>` : ''
+                  }${entry.holderName ? '<div class="signature">Signature</div>' : ''}`;
+              })
+              .join('') +
+          ((sale.vatRemoved ?? 0) > 0
+              ? `<div class="summary-row"><span>Less VAT (exempt)</span><span>-${formatMoney(sale.vatRemoved ?? 0)}</span></div>`
+              : '')
+        : sale.discount > 0
+          ? `<div class="summary-row"><span>Discount</span><span>-${formatMoney(sale.discount)}</span></div>`
+          : '';
+    const exemptRow =
+        (sale.vatExemptSales ?? 0) > 0
+            ? `<div class="summary-row"><span>VAT-exempt sales</span><span>${formatMoney(sale.vatExemptSales ?? 0)}</span></div>`
             : '';
     const taxRow =
         sale.tax > 0
@@ -802,6 +827,9 @@ const buildReceiptMarkup = (sale: SaleDetail) => {
         .summary { margin-top: 20px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
         .summary-row { display: flex; justify-content: space-between; margin: 8px 0; font-size: 14px; }
         .summary-row.total { font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 12px; }
+        .item-note, .summary-note { color: #64748b; font-size: 12px; margin-top: 2px; }
+        .summary-note { margin: -4px 0 8px; }
+        .signature { margin: 18px 0 10px; border-top: 1px solid #94a3b8; width: 60%; padding-top: 2px; color: #94a3b8; font-size: 11px; }
         @media print { body { margin: 0; } .receipt { max-width: none; } }
     </style>
 </head>
@@ -829,6 +857,7 @@ const buildReceiptMarkup = (sale: SaleDetail) => {
             <div class="summary-row"><span>Subtotal</span><span>${formatMoney(sale.subtotal)}</span></div>
             ${discountRow}
             ${taxRow}
+            ${exemptRow}
             <div class="summary-row total"><span>Total</span><span>${formatMoney(sale.total)}</span></div>
         </div>
     </div>

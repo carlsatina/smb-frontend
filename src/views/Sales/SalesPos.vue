@@ -630,16 +630,34 @@
                     </div>
 
                     <div v-else class="cart-list">
-                        <article v-for="item in cartItems" :key="item.productId" class="cart-row" :style="getCartRowStyle(item)">
+                        <article v-for="item in cartItems" :key="item.uid" class="cart-row" :style="getCartRowStyle(item)">
                             <div class="cart-row-top">
                                 <span class="cart-item-name" :title="item.name">{{ item.name }}</span>
-                                <button class="remove-btn" @click="removeItem(item.productId)" title="Remove">×</button>
+                                <button
+                                    v-if="!item.discountRef && lineDiscountTypes.length"
+                                    class="line-discount-btn"
+                                    title="Discount this item (Senior, PWD…)"
+                                    :aria-label="`Discount ${item.name}`"
+                                    @click="openLineDiscount(item)"
+                                >
+                                    <mdicon name="tag-outline" size="13" />
+                                </button>
+                                <button class="remove-btn" @click="removeItem(item.uid)" title="Remove">×</button>
+                            </div>
+                            <div v-if="item.discountRef" class="cart-row-discount">
+                                <span class="discount-chip" :title="discountLabel(item.discountRef)">
+                                    <mdicon name="tag" size="12" />
+                                    {{ discountLabel(item.discountRef) }}
+                                </span>
+                                <button class="discount-chip-remove" title="Remove discount" @click="removeLineDiscount(item)">
+                                    Remove
+                                </button>
                             </div>
                             <div class="cart-row-bottom">
                                 <span class="cart-item-price">{{ formatMoney(item.unitPrice) }}</span>
                                 <span class="cart-item-times">×</span>
                                 <div class="cart-qty-stepper">
-                                    <button class="qty-btn" @click="adjustQty(item.productId, -1)">−</button>
+                                    <button class="qty-btn" @click="adjustRowQty(item.uid, -1)">−</button>
                                     <input
                                         v-model.number="item.qty"
                                         type="number"
@@ -648,9 +666,12 @@
                                         class="qty-input"
                                         @blur="sanitizeItem(item)"
                                     />
-                                    <button class="qty-btn" @click="adjustQty(item.productId, 1)">+</button>
+                                    <button class="qty-btn" @click="adjustRowQty(item.uid, 1)">+</button>
                                 </div>
-                                <span class="cart-item-total">{{ formatMoney(lineTotal(item)) }}</span>
+                                <span class="cart-item-total">
+                                    <s v-if="lineNetTotal(item) !== lineTotal(item)" class="cart-item-was">{{ formatMoney(lineTotal(item)) }}</s>
+                                    {{ formatMoney(lineNetTotal(item)) }}
+                                </span>
                             </div>
                         </article>
                     </div>
@@ -660,20 +681,34 @@
                             <span>Subtotal</span>
                             <span>{{ formatMoney(cartSubtotal) }}</span>
                         </div>
-                        <div class="summary-row">
-                            <label class="discount-toggle">
-                                <input v-model="discountEnabled" type="checkbox" />
-                                <span>Discount ({{ defaultDiscount }}%)</span>
-                            </label>
-                            <span :class="{ 'text-muted': !discountEnabled }">-{{ formatMoney(cartDiscount) }}</span>
+                        <div v-for="entry in appliedDiscounts" :key="entry.ref" class="summary-row summary-discount">
+                            <span class="summary-discount-label" :title="entry.label">
+                                {{ entry.label }}
+                                <button
+                                    v-if="entry.scope === 'SALE'"
+                                    class="discount-chip-remove"
+                                    title="Remove discount"
+                                    @click="removeSaleDiscount"
+                                >
+                                    Remove
+                                </button>
+                            </span>
+                            <span>-{{ formatMoney(entry.amount) }}</span>
                         </div>
-                        <template v-if="discountEnabled">
-                            <div v-if="defaultTaxRate > 0" class="summary-row">
-                                <span>Less VAT ({{ defaultTaxRate }}%)</span>
-                                <span>-{{ formatMoney(cartVatExemption) }}</span>
-                            </div>
-                        </template>
-                        <template v-else>
+                        <div v-if="cartVatRemoved > 0" class="summary-row">
+                            <span>Less VAT (exempt)</span>
+                            <span>-{{ formatMoney(cartVatRemoved) }}</span>
+                        </div>
+                        <button
+                            v-if="saleDiscountTypes.length && !hasSaleDiscount && cartItems.length > 0"
+                            type="button"
+                            class="add-sale-discount"
+                            @click="openSaleDiscount"
+                        >
+                            <mdicon name="tag-plus-outline" size="14" />
+                            Discount whole sale
+                        </button>
+                        <template v-if="defaultTaxRate > 0">
                             <div class="summary-row net">
                                 <span>Net</span>
                                 <span>{{ formatMoney(cartNet) }}</span>
@@ -683,6 +718,7 @@
                                 <span>{{ formatMoney(cartTax) }}</span>
                             </div>
                         </template>
+                        <p v-if="pricingError" class="summary-error">{{ pricingError }}</p>
                         <div class="summary-row total">
                             <span>Total</span>
                             <span>{{ formatMoney(cartTotal) }}</span>
@@ -782,6 +818,16 @@
                 </aside>
             </div>
         </div>
+
+        <ApplyDiscountModal
+            :show="discountModal.show"
+            :mode="discountModal.mode"
+            :types="discountModal.mode === 'LINE' ? lineDiscountTypes : saleDiscountTypes"
+            :item="discountModalItem"
+            :holders="lineHolders"
+            @close="discountModal.show = false"
+            @apply="applyDiscount"
+        />
     </section>
 </template>
 
@@ -791,7 +837,10 @@ import { getSubcategoriesFor } from '@/utils/subcategories';
 import { activeChannels, computeChannelPrice } from '@/utils/salesChannels';
 import { useRoute, useRouter } from 'vue-router';
 import { listProducts } from '@/api/products';
-import { finalizeSale } from '@/api/sales';
+import { finalizeSale, type SaleDiscountInput } from '@/api/sales';
+import { listDiscountTypes, type DiscountType } from '@/api/discountTypes';
+import { applySaleDiscounts, DiscountError } from '@/utils/saleDiscounts';
+import ApplyDiscountModal, { type ApplyDiscountResult } from '@/components/ApplyDiscountModal.vue';
 import { useToast } from '@/composables/useToast';
 import { useStoreContextStore } from '@/stores/storeContext';
 import { useUserContextStore } from '@/stores/userContext';
@@ -813,6 +862,9 @@ type Product = {
 };
 
 type CartItem = {
+    // Rows are per product, except a discounted portion gets its own row.
+    uid: string;
+    discountRef?: string;
     productId: string;
     name: string;
     type: string;
@@ -968,7 +1020,6 @@ watch(() => storeContext.currentStore?.paymentMethods, (methods) => {
         _paymentMethod.value = methods[0];
     }
 }, { immediate: true });
-const discountEnabled = ref(false);
 const orderType = ref<'DINE_IN' | 'TAKEOUT'>('DINE_IN');
 
 // ── Sales channel (e.g. Grab): channel prices for the whole ticket ──
@@ -1074,14 +1125,22 @@ const loadProducts = async () => {
     }
 };
 
+let cartUid = 0;
+const nextCartUid = () => `c${cartUid++}`;
+
+// The product's regular (undiscounted) row, where new quantities go.
+const plainRow = (productId: string) =>
+    cartItems.value.find((item) => item.productId === productId && !item.discountRef);
+
 const addToCart = (product: Product) => {
-    const existing = cartItems.value.find((item) => item.productId === product.id);
+    const existing = plainRow(product.id);
     if (existing) {
         existing.qty += 1;
         return;
     }
 
     cartItems.value.push({
+        uid: nextCartUid(),
         productId: product.id,
         name: product.name,
         type: product.type,
@@ -1092,18 +1151,25 @@ const addToCart = (product: Product) => {
     });
 };
 
-const adjustQty = (productId: string, delta: number) => {
-    const item = cartItems.value.find((entry) => entry.productId === productId);
+const adjustRowQty = (uid: string, delta: number) => {
+    const item = cartItems.value.find((entry) => entry.uid === uid);
     if (!item) return;
     item.qty += delta;
     if (item.qty <= 0) {
-        removeItem(productId);
+        removeItem(uid);
     }
+};
+
+// From the product grid/table: changes the regular row (or the last one when all are discounted).
+const adjustQty = (productId: string, delta: number) => {
+    const rows = cartItems.value.filter((entry) => entry.productId === productId);
+    const item = rows.find((entry) => !entry.discountRef) ?? rows[rows.length - 1];
+    if (item) adjustRowQty(item.uid, delta);
 };
 
 const sanitizeItem = (item: CartItem) => {
     if (!Number.isFinite(item.qty) || item.qty <= 0) {
-        removeItem(item.productId);
+        removeItem(item.uid);
         return;
     }
     if (!Number.isFinite(item.unitPrice) || item.unitPrice < 0) {
@@ -1111,13 +1177,14 @@ const sanitizeItem = (item: CartItem) => {
     }
 };
 
-const removeItem = (productId: string) => {
-    cartItems.value = cartItems.value.filter((item) => item.productId !== productId);
+const removeItem = (uid: string) => {
+    cartItems.value = cartItems.value.filter((item) => item.uid !== uid);
+    pruneDiscounts();
 };
 
 const clearCart = () => {
     cartItems.value = [];
-    discountEnabled.value = false;
+    ticketDiscounts.value = [];
     selectedChannelKey.value = null;
     orderType.value = 'DINE_IN';
     _paymentMethod.value = paymentMethods.value.includes('CASH') ? 'CASH' : paymentMethods.value[0];
@@ -1553,54 +1620,7 @@ const cartSubtotal = computed(() => {
 });
 
 const defaultTaxRate = computed(() => storeContext.currentStore?.defaultTaxRate ?? 0);
-const defaultDiscount = computed(() => storeContext.currentStore?.defaultDiscount ?? 0);
-
 const roundCents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
-
-// Senior/PWD discount: prices are VAT-inclusive, so remove VAT first and take the
-// discount off the VAT-exclusive price, e.g. 90 / 1.12 = 80.36, less 20% = 64.29.
-// Computed per line so the receipt matches what gets saved.
-const seniorLineBreakdown = (item: CartItem) => {
-    const gross = lineTotal(item);
-    const vatExclusive = roundCents(gross / (1 + defaultTaxRate.value / 100));
-    const discount = roundCents((vatExclusive * defaultDiscount.value) / 100);
-    return { gross, vatExemption: roundCents(gross - vatExclusive), discount };
-};
-
-// The discounted ticket total is rounded to the nearest whole peso (64.29 -> 64);
-// the centavo difference is folded into the discount of the largest line.
-const seniorBreakdowns = computed(() => {
-    if (!discountEnabled.value) return [];
-    const lines = cartItems.value.map(seniorLineBreakdown);
-    if (!lines.length) return lines;
-    const exactTotal = roundCents(
-        lines.reduce((sum, line) => sum + line.gross - line.vatExemption - line.discount, 0)
-    );
-    const adjustment = roundCents(exactTotal - Math.round(exactTotal));
-    if (adjustment !== 0) {
-        const largest = lines.reduce((best, line) => (line.gross > best.gross ? line : best), lines[0]);
-        largest.discount = roundCents(
-            Math.min(Math.max(largest.discount + adjustment, 0), largest.gross - largest.vatExemption)
-        );
-    }
-    return lines;
-});
-
-const cartVatExemption = computed(() =>
-    roundCents(seniorBreakdowns.value.reduce((sum, line) => sum + line.vatExemption, 0))
-);
-
-const cartDiscount = computed(() => {
-    if (!discountEnabled.value) return 0;
-    return roundCents(seniorBreakdowns.value.reduce((sum, line) => sum + line.discount, 0));
-});
-
-const cartTotal = computed(() => {
-    if (discountEnabled.value) {
-        return roundCents(cartSubtotal.value - cartVatExemption.value - cartDiscount.value);
-    }
-    return cartSubtotal.value;
-});
 
 // Prices are VAT-inclusive, so the VAT is the portion already inside the amount:
 // 112 at 12% holds 12 VAT (112 × 12 / 112), not 13.44 on top.
@@ -1609,14 +1629,171 @@ const includedVat = (amount: number) =>
         ? roundCents((amount * defaultTaxRate.value) / (100 + defaultTaxRate.value))
         : 0;
 
-const cartTax = computed(() => {
-    if (discountEnabled.value) return 0;
-    return includedVat(cartTotal.value);
-});
+// ── Discounts (Senior/PWD and the store's own) ──
+// The server re-prices every discounted line; this mirrors it for the ticket.
+const discountTypes = ref<DiscountType[]>([]);
+const ticketDiscounts = ref<SaleDiscountInput[]>([]);
+let discountSeq = 0;
 
-const cartNet = computed(() => {
-    return cartTotal.value - cartTax.value;
+const loadDiscountTypes = async () => {
+    const storeId = storeContext.currentStoreId;
+    discountTypes.value = [];
+    if (!storeId) return;
+    try {
+        const { discountTypes: types } = await listDiscountTypes(storeId);
+        if (storeContext.currentStoreId === storeId) discountTypes.value = types;
+    } catch {
+        // The POS still works without discounts.
+    }
+};
+
+const discountTypeMap = computed(() => new Map(discountTypes.value.map((type) => [type.id, type])));
+const usableTypes = computed(() =>
+    discountTypes.value.filter((type) => type.isActive && !type.archived && (!selectedChannel.value || type.allowOnChannels))
+);
+const lineDiscountTypes = computed(() => usableTypes.value.filter((type) => type.scope !== 'SALE'));
+const saleDiscountTypes = computed(() => usableTypes.value.filter((type) => type.scope !== 'LINE'));
+const hasSaleDiscount = computed(() => ticketDiscounts.value.some((entry) => entry.scope === 'SALE'));
+
+const pricing = computed(() => {
+    try {
+        const result = applySaleDiscounts({
+            lines: cartItems.value.map((item) => ({
+                qty: Number.isFinite(item.qty) ? item.qty : 0,
+                unitPrice: Number.isFinite(item.unitPrice) ? item.unitPrice : 0,
+                discountRef: item.discountRef,
+                tax: includedVat(lineTotal(item)),
+            })),
+            applications: ticketDiscounts.value,
+            types: discountTypeMap.value,
+            vatRate: defaultTaxRate.value,
+            isChannelSale: Boolean(selectedChannel.value),
+            checkHolders: false,
+        });
+        return { ...result, error: '' };
+    } catch (error) {
+        return { lines: null, applications: [], error: error instanceof Error ? error.message : 'Discount error.' };
+    }
 });
+const pricingError = computed(() => pricing.value.error);
+
+const lineDiscountAmount = (item: CartItem) => {
+    const index = cartItems.value.indexOf(item);
+    return pricing.value.lines?.[index]?.discount ?? 0;
+};
+const lineNetTotal = (item: CartItem) => roundCents(lineTotal(item) - lineDiscountAmount(item));
+
+const holderLabel = (entry: SaleDiscountInput) => {
+    const type = discountTypeMap.value.get(entry.discountTypeId);
+    const code = type?.code ?? 'Discount';
+    const who = entry.holderName?.trim();
+    const share = entry.scope === 'SALE' && entry.dinerCount ? ` (${entry.holderCount}/${entry.dinerCount} diners)` : '';
+    return `${code}${who ? ` · ${who}` : entry.scope === 'SALE' ? ' · whole sale' : ''}${share}`;
+};
+const discountLabel = (ref: string) => {
+    const entry = ticketDiscounts.value.find((candidate) => candidate.ref === ref);
+    return entry ? holderLabel(entry) : 'Discount';
+};
+
+const appliedDiscounts = computed(() =>
+    ticketDiscounts.value.map((entry) => ({
+        ref: entry.ref,
+        scope: entry.scope,
+        label: holderLabel(entry),
+        amount: pricing.value.applications.find((app) => app.ref === entry.ref)?.amount ?? 0,
+    }))
+);
+
+const lineHolders = computed(() =>
+    ticketDiscounts.value
+        .filter((entry) => entry.scope === 'LINE')
+        .map((entry) => ({ ref: entry.ref, discountTypeId: entry.discountTypeId, label: holderLabel(entry) }))
+);
+
+// Drops LINE discounts no row uses any more.
+const pruneDiscounts = () => {
+    const used = new Set(cartItems.value.map((item) => item.discountRef).filter(Boolean));
+    ticketDiscounts.value = ticketDiscounts.value.filter((entry) => entry.scope === 'SALE' || used.has(entry.ref));
+};
+
+const discountModal = reactive<{ show: boolean; mode: 'LINE' | 'SALE'; itemUid: string | null }>({
+    show: false,
+    mode: 'LINE',
+    itemUid: null,
+});
+const discountModalItem = computed(() =>
+    discountModal.mode === 'LINE' ? cartItems.value.find((item) => item.uid === discountModal.itemUid) ?? null : null
+);
+
+const openLineDiscount = (item: CartItem) => {
+    discountModal.mode = 'LINE';
+    discountModal.itemUid = item.uid;
+    discountModal.show = true;
+};
+
+const openSaleDiscount = () => {
+    discountModal.mode = 'SALE';
+    discountModal.itemUid = null;
+    discountModal.show = true;
+};
+
+const applyDiscount = (result: ApplyDiscountResult) => {
+    discountModal.show = false;
+    let ref = result.attachTo;
+    if (!ref) {
+        ref = `d${discountSeq++}`;
+        ticketDiscounts.value.push({
+            ref,
+            discountTypeId: result.discountTypeId,
+            scope: discountModal.mode,
+            holderName: result.holderName,
+            holderIdNumber: result.holderIdNumber,
+            ...(result.dinerCount ? { dinerCount: result.dinerCount, holderCount: result.holderCount } : {}),
+        });
+    }
+    if (discountModal.mode === 'SALE') return;
+
+    const item = discountModalItem.value;
+    if (!item) return;
+    if (result.qty >= item.qty) {
+        item.discountRef = ref;
+    } else {
+        // Split: the discounted portion becomes its own row right below.
+        item.qty -= result.qty;
+        const index = cartItems.value.indexOf(item);
+        cartItems.value.splice(index + 1, 0, { ...item, uid: nextCartUid(), qty: result.qty, discountRef: ref });
+    }
+};
+
+// Puts the row back with the product's regular row.
+const removeLineDiscount = (item: CartItem) => {
+    const plain = plainRow(item.productId);
+    if (plain && plain !== item) {
+        plain.qty += item.qty;
+        cartItems.value = cartItems.value.filter((entry) => entry.uid !== item.uid);
+    } else {
+        item.discountRef = undefined;
+    }
+    pruneDiscounts();
+};
+
+const removeSaleDiscount = () => {
+    ticketDiscounts.value = ticketDiscounts.value.filter((entry) => entry.scope !== 'SALE');
+};
+
+const cartDiscount = computed(() =>
+    roundCents((pricing.value.lines ?? []).reduce((sum, line) => sum + line.discount, 0))
+);
+const cartVatRemoved = computed(() =>
+    roundCents((pricing.value.lines ?? []).reduce((sum, line) => sum + line.vatRemoved, 0))
+);
+const cartTotal = computed(() => roundCents(cartSubtotal.value - cartDiscount.value));
+const cartTax = computed(() =>
+    pricing.value.lines
+        ? roundCents(pricing.value.lines.reduce((sum, line) => sum + line.tax, 0))
+        : includedVat(cartTotal.value)
+);
+const cartNet = computed(() => roundCents(cartTotal.value - cartTax.value));
 const canFinalize = computed(() => {
     return !!storeContext.currentStoreId && cartItems.value.length > 0 && !isSubmitting.value;
 });
@@ -1633,7 +1810,7 @@ const formatMoney = (value: number) => {
 const cartQtyMap = computed(() => {
     const map: Record<string, number> = {};
     for (const item of cartItems.value) {
-        map[item.productId] = item.qty;
+        map[item.productId] = (map[item.productId] ?? 0) + item.qty;
     }
     return map;
 });
@@ -1816,9 +1993,23 @@ const seedCategoryColors = (categories: string[]) => {
 const finalizeTicket = async () => {
     const storeId = storeContext.currentStoreId;
     if (!storeId || cartItems.value.length === 0) return;
+    // Same checks the server makes (e.g. a required Senior ID), before anything is saved.
+    if (ticketDiscounts.value.length) {
+        try {
+            applySaleDiscounts({
+                lines: cartItems.value.map((item) => ({ qty: item.qty, unitPrice: item.unitPrice, discountRef: item.discountRef })),
+                applications: ticketDiscounts.value,
+                types: discountTypeMap.value,
+                vatRate: defaultTaxRate.value,
+                isChannelSale: Boolean(selectedChannel.value),
+            });
+        } catch (error) {
+            showToast(error instanceof DiscountError ? error.message : 'Check the discounts on this ticket.', 'error');
+            return;
+        }
+    }
     isSubmitting.value = true;
     try {
-        const seniorDiscount = discountEnabled.value;
 
         const customDateIso =
             isOwner.value && useCustomDate.value && customSaleDate.value
@@ -1830,31 +2021,19 @@ const finalizeTicket = async () => {
                 : undefined;
 
         const payload = {
-            items: cartItems.value.map((item, index) => {
-                const itemTotal = lineTotal(item);
-                if (seniorDiscount) {
-                    // VAT-exempt: the removed VAT is recorded as part of the discount, no tax.
-                    const line = seniorBreakdowns.value[index];
-                    return {
-                        productId: item.productId,
-                        qty: item.qty,
-                        unitPrice: item.unitPrice,
-                        discount: roundCents(line.vatExemption + line.discount),
-                        tax: 0,
-                    };
-                }
-                const itemTax = includedVat(itemTotal);
-                return {
-                    productId: item.productId,
-                    qty: item.qty,
-                    unitPrice: item.unitPrice,
-                    discount: 0,
-                    tax: itemTax,
-                };
-            }),
+            // Discounted lines (discountRef, or every line under a whole-sale discount) are priced by the server.
+            items: cartItems.value.map((item) => ({
+                productId: item.productId,
+                qty: item.qty,
+                unitPrice: item.unitPrice,
+                discount: 0,
+                tax: includedVat(lineTotal(item)),
+                ...(item.discountRef ? { discountRef: item.discountRef } : {}),
+            })),
             paymentMethod: paymentMethod.value,
             orderType: orderType.value,
             channel: selectedChannel.value?.key ?? null,
+            ...(ticketDiscounts.value.length ? { discounts: ticketDiscounts.value } : {}),
             ...(customDateIso ? { customDate: customDateIso } : {}),
         };
         const purchasedIds = cartItems.value.map((item) => item.productId);
@@ -1879,6 +2058,17 @@ watch(selectedChannel, (channel) => {
         if (product) item.unitPrice = displayPrice(product);
     });
     if (channel?.alwaysTakeout) orderType.value = 'TAKEOUT';
+
+    // Discounts not allowed on channel orders come off the ticket.
+    if (channel) {
+        const dropped = ticketDiscounts.value.filter((entry) => !discountTypeMap.value.get(entry.discountTypeId)?.allowOnChannels);
+        if (dropped.length) {
+            const refs = new Set(dropped.map((entry) => entry.ref));
+            cartItems.value.filter((item) => item.discountRef && refs.has(item.discountRef)).forEach(removeLineDiscount);
+            ticketDiscounts.value = ticketDiscounts.value.filter((entry) => !refs.has(entry.ref));
+            showToast(`Discounts removed: they can't be used on ${channel.name} orders.`, 'info');
+        }
+    }
 });
 
 // An empty ticket is a walk-in ticket; otherwise a ticket emptied item by item
@@ -1917,6 +2107,7 @@ onMounted(async () => {
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     window.addEventListener('keydown', handleGlobalKeydown);
     await storeContext.fetchStores();
+    loadDiscountTypes();
     const routeStoreId = route.params.storeId as string | undefined;
     if (routeStoreId && routeStoreId !== storeContext.currentStoreId) {
         storeContext.setCurrentStore(routeStoreId);
@@ -1933,8 +2124,8 @@ watch(
         clearCart();
         searchQuery.value = '';
         activeCategory.value = 'ALL';
-        discountEnabled.value = false;
         isRearranging.value = false;
+        loadDiscountTypes();
         productOrder.value = [];
         loadDisplaySettings();
         loadProductOrder();
@@ -2905,6 +3096,100 @@ watch(
 .text-muted {
     color: var(--c-muted);
     opacity: 0.5;
+}
+
+/* ── Discounts ── */
+.line-discount-btn {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    border: 1px solid var(--c-border);
+    background: #fff;
+    color: var(--c-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding: 0;
+}
+
+.line-discount-btn:hover {
+    color: var(--c-accent);
+    border-color: var(--c-accent);
+}
+
+.cart-row-discount {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+}
+
+.discount-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    background: #f0fdfa;
+    color: var(--c-accent-dark, #0f766e);
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.discount-chip-remove {
+    border: none;
+    background: none;
+    padding: 0;
+    color: #b91c1c;
+    font-size: 0.7rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.cart-item-was {
+    color: var(--c-muted);
+    font-weight: 400;
+    font-size: 0.72rem;
+    margin-right: 0.2rem;
+}
+
+.summary-discount-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.add-sale-discount {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border: none;
+    background: none;
+    padding: 0.1rem 0;
+    color: var(--c-accent);
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.summary-error {
+    margin: 0;
+    color: #b91c1c;
+    font-size: 0.75rem;
 }
 
 /* ============================================================

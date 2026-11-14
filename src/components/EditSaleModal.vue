@@ -32,7 +32,21 @@
                                 <span></span>
                             </div>
                             <div v-for="line in lines" :key="line.key" class="edit-sale__line">
-                                <span class="edit-sale__line-name">{{ line.name }}</span>
+                                <span class="edit-sale__line-name">
+                                    {{ line.name }}
+                                    <span v-if="line.discountRef" class="edit-sale__chip">
+                                        {{ discountLabel(line.discountRef) }}
+                                        <button type="button" title="Remove discount from this item" @click="removeLineDiscount(line)">×</button>
+                                    </span>
+                                    <button
+                                        v-else-if="lineTypes.length && !hasManualDiscount"
+                                        type="button"
+                                        class="edit-sale__link"
+                                        @click="openDiscount('LINE', line)"
+                                    >
+                                        Discount
+                                    </button>
+                                </span>
                                 <label class="edit-sale__cell">
                                     <span class="edit-sale__cell-label">Qty</span>
                                     <input
@@ -59,7 +73,7 @@
                                         :aria-label="`Unit price for ${line.name}`"
                                     />
                                 </label>
-                                <span class="edit-sale__line-total">{{ formatMoney(lineSubtotal(line)) }}</span>
+                                <span class="edit-sale__line-total">{{ formatMoney(lineSubtotal(line) - pricedLineDiscount(line)) }}</span>
                                 <button
                                     type="button"
                                     class="edit-sale__remove"
@@ -103,7 +117,22 @@
                                     <button type="button" :class="{ active: orderType === 'TAKEOUT' }" @click="orderType = 'TAKEOUT'">Takeout</button>
                                 </div>
                             </div>
-                            <div class="edit-sale__field">
+                            <div v-if="discounts.length" class="edit-sale__field">
+                                <span>Discounts</span>
+                                <div v-for="entry in discounts" :key="entry.ref" class="edit-sale__discount-entry">
+                                    <span>{{ labelFor(entry) }}</span>
+                                    <button type="button" class="edit-sale__link" @click="removeDiscount(entry.ref)">Remove</button>
+                                </div>
+                                <button
+                                    v-if="saleTypes.length && !discounts.some((entry) => entry.scope === 'SALE')"
+                                    type="button"
+                                    class="edit-sale__link"
+                                    @click="openDiscount('SALE')"
+                                >
+                                    Discount whole sale
+                                </button>
+                            </div>
+                            <div v-else class="edit-sale__field">
                                 <span>Discount</span>
                                 <div class="edit-sale__discount">
                                     <input
@@ -121,12 +150,12 @@
                                     </select>
                                 </div>
                                 <button
-                                    v-if="storeDiscountPercent > 0"
+                                    v-if="saleTypes.length && !hasManualDiscount"
                                     type="button"
                                     class="edit-sale__link"
-                                    @click="applyStoreDiscount"
+                                    @click="openDiscount('SALE')"
                                 >
-                                    Apply store discount ({{ storeDiscountPercent }}%)
+                                    Senior/PWD or other discount…
                                 </button>
                             </div>
                         </section>
@@ -135,9 +164,12 @@
                         <section class="edit-sale__summary">
                             <div class="edit-sale__summary-row"><span>Subtotal</span><span>{{ formatMoney(subtotal) }}</span></div>
                             <div v-if="discountAmount > 0" class="edit-sale__summary-row">
-                                <span>Discount</span><span>−{{ formatMoney(discountAmount) }}</span>
+                                <span>Discount{{ vatRemoved > 0 ? ' (incl. VAT exemption)' : '' }}</span><span>−{{ formatMoney(discountAmount) }}</span>
                             </div>
-                            <div v-if="taxRate > 0" class="edit-sale__summary-row">
+                            <div v-if="vatRemoved > 0" class="edit-sale__summary-row edit-sale__summary-row--sub">
+                                <span>of which VAT removed</span><span>{{ formatMoney(vatRemoved) }}</span>
+                            </div>
+                            <div v-if="taxRate > 0 || taxAmount > 0" class="edit-sale__summary-row">
                                 <span>VAT ({{ formatRate(taxRate) }}%, included)</span><span>{{ formatMoney(taxAmount) }}</span>
                             </div>
                             <div class="edit-sale__summary-row edit-sale__summary-row--total">
@@ -157,6 +189,7 @@
                             <mdicon name="information-outline" size="16" />
                             Stock is adjusted for the difference only. The edit is recorded in the audit log.
                         </p>
+                        <p v-if="pricingError" class="edit-sale__error">{{ pricingError }}</p>
                         <p v-if="saveError" class="edit-sale__error">{{ saveError }}</p>
                     </div>
 
@@ -176,14 +209,26 @@
                 </div>
             </div>
         </Transition>
+        <ApplyDiscountModal
+            :show="discountModal.show"
+            :mode="discountModal.mode"
+            :types="discountModal.mode === 'LINE' ? lineTypes : saleTypes"
+            :item="discountModalLine"
+            :holders="lineHolders"
+            @close="discountModal.show = false"
+            @apply="applyDiscount"
+        />
     </Teleport>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import SearchableSelect from '@/components/SearchableSelect.vue';
+import ApplyDiscountModal, { type ApplyDiscountResult } from '@/components/ApplyDiscountModal.vue';
 import type { ProductResponse } from '@/api/products';
-import { getSale, SaleDetail, updateSale } from '@/api/sales';
+import { getSale, SaleDetail, updateSale, type SaleDiscountInput } from '@/api/sales';
+import { listDiscountTypes, type DiscountType } from '@/api/discountTypes';
+import { applySaleDiscounts, type DiscountTypeConfig } from '@/utils/saleDiscounts';
 import { useStoreContextStore } from '@/stores/storeContext';
 import { computeChannelPrice } from '@/utils/salesChannels';
 
@@ -193,6 +238,13 @@ type EditLine = {
     name: string;
     qty: number;
     unitPrice: number;
+    discountRef?: string;
+};
+
+// A configured discount on the sale. `snapshot` = how it was priced when rung up.
+type EditDiscount = SaleDiscountInput & {
+    label: string;
+    snapshot?: { code: string; name: string; method: 'PERCENT' | 'FIXED'; value: number; removesVat: boolean };
 };
 
 const props = defineProps<{
@@ -227,21 +279,99 @@ const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(va
 
 const lineSubtotal = (line: EditLine) => roundMoney(num(line.qty) * num(line.unitPrice));
 const subtotal = computed(() => roundMoney(lines.value.reduce((sum, line) => sum + lineSubtotal(line), 0)));
-const discountAmount = computed(() => {
+const manualDiscountAmount = computed(() => {
     const value = Math.max(0, num(discountValue.value));
     return roundMoney(discountMode.value === 'percent' ? (subtotal.value * value) / 100 : value);
 });
-const discountInvalid = computed(
-    () => num(discountValue.value) < 0 || discountAmount.value > subtotal.value || (discountMode.value === 'percent' && num(discountValue.value) > 100)
+const hasManualDiscount = computed(() => discounts.value.length === 0 && manualDiscountAmount.value > 0);
+
+// ── Configured discounts (Senior/PWD, …): priced like the server does ──
+const discounts = ref<EditDiscount[]>([]);
+const discountTypes = ref<DiscountType[]>([]);
+const hadConfiguredDiscounts = ref(false);
+let discountSeq = 0;
+
+const usableTypes = computed(() =>
+    discountTypes.value.filter((type) => type.isActive && !type.archived && (!original.value?.channel || type.allowOnChannels))
+);
+const lineTypes = computed(() => usableTypes.value.filter((type) => type.scope !== 'SALE'));
+const saleTypes = computed(() => usableTypes.value.filter((type) => type.scope !== 'LINE'));
+
+const configFor = (entry: EditDiscount): DiscountTypeConfig | undefined => {
+    const current = discountTypes.value.find((type) => type.id === entry.discountTypeId);
+    if (!entry.snapshot) return current;
+    // Kept discounts keep their original rate even if the type changed since.
+    return {
+        id: entry.discountTypeId,
+        statutory: current?.statutory ?? Boolean(entry.dinerCount),
+        scope: 'BOTH',
+        holderName: 'OFF',
+        holderIdNumber: 'OFF',
+        allowOnChannels: true,
+        roundToWhole: current?.roundToWhole ?? false,
+        isActive: true,
+        archived: false,
+        ...entry.snapshot,
+    };
+};
+
+const pricing = computed(() => {
+    if (!discounts.value.length) return { lines: null, applications: [], error: '' };
+    try {
+        const types = new Map<string, DiscountTypeConfig>();
+        const applications = discounts.value.map((entry) => {
+            const config = configFor(entry);
+            if (config) types.set(`k:${entry.ref}`, config);
+            return { ...entry, discountTypeId: `k:${entry.ref}` };
+        });
+        const result = applySaleDiscounts({
+            lines: lines.value.map((line) => ({
+                qty: num(line.qty),
+                unitPrice: num(line.unitPrice),
+                discountRef: line.discountRef,
+                tax: includedVat(lineSubtotal(line)),
+            })),
+            applications,
+            types,
+            vatRate: storeTaxRate.value,
+            isChannelSale: false,
+            checkHolders: false,
+        });
+        return { ...result, error: '' };
+    } catch (error) {
+        return { lines: null, applications: [], error: error instanceof Error ? error.message : 'Discount error.' };
+    }
+});
+const pricingError = computed(() => pricing.value.error);
+const pricedLineDiscount = (line: EditLine) => pricing.value.lines?.[lines.value.indexOf(line)]?.discount ?? 0;
+const vatRemoved = computed(() =>
+    roundMoney((pricing.value.lines ?? []).reduce((sum, line) => sum + line.vatRemoved, 0))
+);
+
+const discountAmount = computed(() =>
+    discounts.value.length
+        ? roundMoney((pricing.value.lines ?? []).reduce((sum, line) => sum + line.discount, 0))
+        : manualDiscountAmount.value
+);
+const discountInvalid = computed(() =>
+    discounts.value.length
+        ? Boolean(pricingError.value)
+        : num(discountValue.value) < 0 ||
+          manualDiscountAmount.value > subtotal.value ||
+          (discountMode.value === 'percent' && num(discountValue.value) > 100)
 );
 // Prices are VAT-inclusive: the VAT is the portion already inside the amount, not added on top.
 const includedVat = (amount: number) =>
     amount > 0 && taxRate.value > 0 ? roundMoney((amount * taxRate.value) / (100 + taxRate.value)) : 0;
-const taxAmount = computed(() => includedVat(subtotal.value - discountAmount.value));
+const storeTaxRate = computed(() => Number(storeContext.currentStore?.defaultTaxRate ?? 0));
+const taxAmount = computed(() =>
+    pricing.value.lines
+        ? roundMoney(pricing.value.lines.reduce((sum, line) => sum + line.tax, 0))
+        : includedVat(subtotal.value - discountAmount.value)
+);
 const total = computed(() => roundMoney(subtotal.value - discountAmount.value));
 const totalChanged = computed(() => original.value !== null && Math.abs(total.value - original.value.total) >= 0.005);
 
-const storeDiscountPercent = computed(() => storeContext.currentStore?.defaultDiscount ?? 0);
 const currencySymbol = computed(() => {
     const currency = storeContext.currentStore?.currency || 'USD';
     try {
@@ -283,7 +413,8 @@ const addProductOptions = computed(() =>
 
 const snapshot = () =>
     JSON.stringify({
-        lines: lines.value.map((line) => [line.productId, num(line.qty), num(line.unitPrice)]),
+        lines: lines.value.map((line) => [line.productId, num(line.qty), num(line.unitPrice), line.discountRef ?? null]),
+        discounts: discounts.value.map((entry) => entry.ref),
         paymentMethod: paymentMethod.value,
         orderType: orderType.value,
         discount: discountAmount.value,
@@ -319,11 +450,36 @@ const load = async (saleId: string) => {
             name: item.name,
             qty: item.qty,
             unitPrice: item.unitPrice,
+            discountRef: item.discountRef,
         }));
+        hadConfiguredDiscounts.value = Boolean(sale.discounts?.length);
+        discounts.value = (sale.discounts ?? []).map((entry) => ({
+            ref: entry.ref,
+            discountTypeId: entry.discountTypeId,
+            scope: entry.scope,
+            holderName: entry.holderName,
+            holderIdNumber: entry.holderIdNumber,
+            ...(entry.dinerCount ? { dinerCount: entry.dinerCount, holderCount: entry.holderCount ?? 1 } : {}),
+            label: entry.holderName ? `${entry.code} · ${entry.holderName}` : `${entry.code} · ${entry.scope === 'SALE' ? 'whole sale' : entry.name}`,
+            snapshot: {
+                code: entry.code,
+                name: entry.name,
+                method: entry.method,
+                value: entry.value,
+                removesVat: entry.removesVat,
+            },
+        }));
+        listDiscountTypes(storeId)
+            .then(({ discountTypes: types }) => {
+                if (props.saleId === saleId) discountTypes.value = types;
+            })
+            .catch(() => {
+                discountTypes.value = [];
+            });
         paymentMethod.value = sale.paymentMethod;
         orderType.value = sale.orderType === 'TAKEOUT' ? 'TAKEOUT' : 'DINE_IN';
         discountMode.value = 'amount';
-        discountValue.value = sale.discount;
+        discountValue.value = sale.discounts?.length ? 0 : sale.discount;
         // Preserve the tax treatment the sale was rung up with: VAT-exempt (senior/PWD) sales stay at 0.
         // Taxed sales use the store's VAT rate; if none is set, recover it from the VAT inside the total.
         const taxableBase = sale.subtotal - sale.discount;
@@ -362,7 +518,7 @@ watch(addProductId, (productId) => {
     const product = props.products.find((item) => item.id === productId);
     addProductId.value = '';
     if (!product) return;
-    const existing = lines.value.find((line) => line.productId === productId);
+    const existing = lines.value.find((line) => line.productId === productId && !line.discountRef);
     if (existing) {
         existing.qty = num(existing.qty) + 1;
         return;
@@ -379,11 +535,86 @@ watch(addProductId, (productId) => {
 const removeLine = (key: string) => {
     if (lines.value.length === 1) return;
     lines.value = lines.value.filter((line) => line.key !== key);
+    pruneDiscounts();
 };
 
-const applyStoreDiscount = () => {
-    discountMode.value = 'percent';
-    discountValue.value = storeDiscountPercent.value;
+const pruneDiscounts = () => {
+    const used = new Set(lines.value.map((line) => line.discountRef).filter(Boolean));
+    discounts.value = discounts.value.filter((entry) => entry.scope === 'SALE' || used.has(entry.ref));
+};
+
+const labelFor = (entry: EditDiscount) => {
+    const amount = pricing.value.applications.find((app) => app.ref === entry.ref)?.amount;
+    const share = entry.scope === 'SALE' && entry.dinerCount ? ` (${entry.holderCount}/${entry.dinerCount} diners)` : '';
+    return `${entry.label}${share}${amount !== undefined ? ` · −${formatMoney(amount)}` : ''}`;
+};
+const discountLabel = (ref: string) => discounts.value.find((entry) => entry.ref === ref)?.label ?? 'Discount';
+const lineHolders = computed(() =>
+    discounts.value
+        .filter((entry) => entry.scope === 'LINE')
+        .map((entry) => ({ ref: entry.ref, discountTypeId: entry.discountTypeId, label: entry.label }))
+);
+
+const removeLineDiscount = (line: EditLine) => {
+    const plain = lines.value.find((entry) => entry.productId === line.productId && !entry.discountRef && entry !== line);
+    if (plain) {
+        plain.qty = num(plain.qty) + num(line.qty);
+        lines.value = lines.value.filter((entry) => entry.key !== line.key);
+    } else {
+        line.discountRef = undefined;
+    }
+    pruneDiscounts();
+};
+
+const removeDiscount = (ref: string) => {
+    lines.value.filter((line) => line.discountRef === ref).forEach(removeLineDiscount);
+    discounts.value = discounts.value.filter((entry) => entry.ref !== ref);
+};
+
+const discountModal = reactive<{ show: boolean; mode: 'LINE' | 'SALE'; lineKey: string | null }>({
+    show: false,
+    mode: 'SALE',
+    lineKey: null,
+});
+const discountModalLine = computed(() => {
+    const line = discountModal.mode === 'LINE' ? lines.value.find((entry) => entry.key === discountModal.lineKey) : null;
+    return line ? { name: line.name, qty: num(line.qty), unitPrice: num(line.unitPrice) } : null;
+});
+
+const openDiscount = (mode: 'LINE' | 'SALE', line?: EditLine) => {
+    discountModal.mode = mode;
+    discountModal.lineKey = line?.key ?? null;
+    discountModal.show = true;
+};
+
+const applyDiscount = (result: ApplyDiscountResult) => {
+    discountModal.show = false;
+    // Configured discounts replace a manual amount.
+    discountValue.value = 0;
+    let ref = result.attachTo;
+    if (!ref) {
+        const type = discountTypes.value.find((entry) => entry.id === result.discountTypeId);
+        ref = `new${discountSeq++}`;
+        discounts.value.push({
+            ref,
+            discountTypeId: result.discountTypeId,
+            scope: discountModal.mode,
+            holderName: result.holderName,
+            holderIdNumber: result.holderIdNumber,
+            ...(result.dinerCount ? { dinerCount: result.dinerCount, holderCount: result.holderCount } : {}),
+            label: `${type?.code ?? 'Discount'} · ${result.holderName || (discountModal.mode === 'SALE' ? 'whole sale' : type?.name ?? '')}`,
+        });
+    }
+    if (discountModal.mode === 'SALE') return;
+    const line = lines.value.find((entry) => entry.key === discountModal.lineKey);
+    if (!line) return;
+    if (result.qty >= num(line.qty)) {
+        line.discountRef = ref;
+    } else {
+        line.qty = num(line.qty) - result.qty;
+        const index = lines.value.indexOf(line);
+        lines.value.splice(index + 1, 0, { ...line, key: `l${lineSeq++}`, qty: result.qty, discountRef: ref });
+    }
 };
 
 const requestClose = () => {
@@ -400,7 +631,7 @@ const save = async () => {
     saveError.value = '';
     try {
         const sub = subtotal.value;
-        const discount = discountAmount.value;
+        const discount = discounts.value.length ? 0 : manualDiscountAmount.value;
         const items = lines.value.map((line) => {
             const lineTotal = lineSubtotal(line);
             const discountShare = sub > 0 ? roundMoney((lineTotal / sub) * discount) : 0;
@@ -412,12 +643,20 @@ const save = async () => {
                 unitPrice: roundMoney(num(line.unitPrice)),
                 discount: lineDiscount,
                 tax: lineTax,
+                ...(line.discountRef ? { discountRef: line.discountRef } : {}),
             };
         });
+        // Sent whenever the sale has or had configured discounts; [] removes them.
+        const sendDiscounts = discounts.value.length > 0 || hadConfiguredDiscounts.value;
         const { sale } = await updateSale(storeId, saleId, {
             items,
             paymentMethod: paymentMethod.value,
             orderType: orderType.value,
+            ...(sendDiscounts
+                ? {
+                      discounts: discounts.value.map(({ label: _label, snapshot: _snapshot, ...entry }) => entry),
+                  }
+                : {}),
         });
         emit('saved', sale);
     } catch (error: any) {
@@ -663,6 +902,47 @@ const formatDate = (value: string) =>
 }
 
 .edit-sale__toggle button.active { background: rgba(13, 148, 136, 0.1); color: #0f766e; }
+
+.edit-sale__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.35rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background: #f0fdfa;
+    color: #0f766e;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.edit-sale__chip button {
+    border: none;
+    background: none;
+    padding: 0;
+    color: #b91c1c;
+    font-size: 0.85rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.edit-sale__line-name .edit-sale__link {
+    margin-left: 0.35rem;
+    font-size: 0.75rem;
+}
+
+.edit-sale__discount-entry {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+}
+
+.edit-sale__summary-row--sub {
+    font-size: 0.78rem;
+    opacity: 0.75;
+}
 
 .edit-sale__discount {
     display: grid;
