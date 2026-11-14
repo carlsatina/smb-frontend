@@ -117,7 +117,7 @@ export const helpSections: HelpSection[] = [
                     ] },
                     { type: 'fields', items: [
                         { name: 'Name', text: 'What the ingredient is called, e.g. "Fresh milk" or "16oz cup".' },
-                        { name: 'Unit', text: 'The unit you measure it in for recipes (g, ml, pc…). The list comes from **Settings → Catalog defaults**.' },
+                        { name: 'Unit', text: 'The unit you measure it in for recipes (g, ml, pc…). The list comes from **Settings → Stock & catalog**.' },
                         { name: 'Category', text: '**Raw material** for things that go into the product. **Packaging** for cups, lids, bags and straws; only packaging can be used as takeout packaging on a product. **Supply** for things the store uses but that aren\'t part of a product, like gloves, alcohol and trash bags. Supplies are never deducted by sales and can\'t be added to a recipe or as packaging. Record their use on the **Supplies** page (see **Count and record supplies**).' },
                         { name: 'Cost per unit', text: 'What one unit costs you. Recipe costs and margins are calculated from this.' },
                         { name: 'Purchase unit (optional)', text: 'The unit you buy it in, e.g. "Gallon" or "Box".' },
@@ -195,7 +195,7 @@ export const helpSections: HelpSection[] = [
                     { type: 'fields', title: 'Columns', items: [
                         { name: 'Name, Price', text: 'Required. A row whose name matches an existing product (ignoring capitals) **updates** that product; any other name **creates** a new one.' },
                         { name: 'Type', text: '**READY_MADE** (default) or **RECIPE**.' },
-                        { name: 'Cost, Unit, Category, Subcategory', text: 'Optional. Unit defaults to pcs. Subcategories must already exist under the category in **Settings → Catalog defaults**.' },
+                        { name: 'Cost, Unit, Category, Subcategory', text: 'Optional. Unit defaults to pcs. Subcategories must already exist under the category in **Settings → Stock & catalog**.' },
                         { name: 'SKU, Barcode', text: 'Optional item codes.' },
                         { name: 'Active', text: 'true or false. Recipe products need a recipe before they can be active.' },
                         { name: 'Low Stock Threshold', text: 'Optional per-product override.' },
@@ -266,7 +266,7 @@ export const helpSections: HelpSection[] = [
                         { name: 'Expected', text: 'Current stock: everything received, minus usage recorded so far.' },
                         { name: 'Used since last count', text: 'Expected minus counted. If you count more than expected, the stock is corrected up instead.' },
                     ] },
-                    { type: 'tip', text: 'Usage appears in **History** as **Supply usage**, with who recorded it and the cost at the time. **Reports → Inventory** shows the total cost and how many days each supply will last. To have net profit count supplies as they\'re used rather than when bought, set **Supply costs in profit** to **When used** in **Settings → Store profile**.' },
+                    { type: 'tip', text: 'Usage appears in **History** as **Supply usage**, with who recorded it and the cost at the time. **Reports → Inventory** shows the total cost and how many days each supply will last. To have net profit count supplies as they\'re used rather than when bought, set **Supply costs in profit** to **When used** in **Settings → Expenses & profit**.' },
                     { type: 'note', text: 'If **Allow negative stock** is off, usage that would drop a supply below zero is blocked. Record the delivery first.' },
                 ],
             },
@@ -349,7 +349,7 @@ export const helpSections: HelpSection[] = [
                         { text: 'Choose the date and category, enter the amount and an optional note, and click **Add expense**.', image: img('expenses'), caption: 'The Expenses page for one month.' },
                     ] },
                     { type: 'p', text: 'Use the arrows to move between months and the category filter to see one kind of cost. The total at the top is for the month shown.' },
-                    { type: 'note', text: 'Categories come from **Settings → Catalog defaults → Expense categories**. If the list is empty, ask the owner to add some.' },
+                    { type: 'note', text: 'Categories come from **Settings → Expenses & profit**. If the list is empty, ask the owner to add some.' },
                     { type: 'p', text: '**Import / Export** downloads the month and category you\'re viewing as a CSV file. Owners and admins can also import a CSV with **Date**, **Category** and **Amount** columns (and an optional **Note**); use **Download template** for the layout. Rows that match an expense already recorded (same date, category, amount and note) are skipped, so re-importing an export won\'t double count. Rent and salaries are only included for people who can see payroll.' },
                 ],
             },
@@ -373,8 +373,10 @@ export const helpSections: HelpSection[] = [
                         { text: 'Select the **Payment method**, then click **Finalize sale**.' },
                     ] },
                     { type: 'fields', items: [
-                        { name: 'Discount', text: 'Tick to apply the Senior/PWD discount. The VAT is removed first, then the store\'s discount percentage is taken off the VAT-exclusive price (e.g. ₱90 ÷ 1.12 = ₱80.36, less 20% = ₱64.29, rounded to ₱64). The total is rounded to the nearest peso and the ticket is recorded with no tax.' },
-                        { name: 'Tax', text: 'Calculated from the store\'s tax rate.' },
+                        { name: 'Discount an item (tag icon)', text: 'Tap the tag on a ticket line, choose the discount and, for **Senior Citizen / PWD**, whether they showed a Senior or PWD ID, then enter their name and ID number. If only some of the quantity is theirs, choose how many: that part moves to its own line. To give a second item to the same person, pick them under **For**.' },
+                        { name: 'Discount whole sale', text: 'Applies a discount to every item without its own discount. For Senior/PWD on a shared meal, enter how many diners there are and how many have the discount: only their share of the bill is discounted. Use 1 and 1 if the whole order is theirs.' },
+                        { name: 'How Senior/PWD is worked out', text: 'The VAT is removed first, then the rate is taken off the VAT-exclusive price, e.g. ₱112 → ₱100 without VAT → less 20% = ₱80. The ticket shows the discount and **Less VAT (exempt)** separately.' },
+                        { name: 'VAT', text: 'Prices already include VAT; the ticket shows how much of the total is VAT, using the rate in **Settings → Tax & discounts**.' },
                         { name: 'Walk-in / channel', text: 'Channel tickets use the channel prices. Reports show channel sales and markup separately.' },
                         { name: 'Dine-in / Takeout', text: 'Takeout also deducts each product\'s takeout packaging.' },
                         { name: 'Manual sale date (owners only)', text: 'Records a sale with an earlier date and time, e.g. when entering sales from a paper log.' },
@@ -398,7 +400,7 @@ export const helpSections: HelpSection[] = [
                     ] },
                     { type: 'image', src: img('edit-sale'), caption: 'Editing a sale. The total shows the difference from the original.' },
                     { type: 'tip', text: 'Prefer **Void** over **Delete** for real sales that were cancelled. Voids stay visible, which keeps your cash count and audit trail honest.' },
-                    { type: 'note', text: 'Cashiers only see their most recent sales, up to the **Cashier sales history limit** in Settings.' },
+                    { type: 'note', text: 'Cashiers only see their most recent sales, up to the **Cashier sales history limit** in **Settings → Roles & permissions**.' },
                 ],
             },
             {
@@ -448,8 +450,10 @@ export const helpSections: HelpSection[] = [
                         { name: 'Products', text: 'Units sold per product and item margins (revenue, cost, profit, margin %).' },
                         { name: 'Inventory', text: 'Low stock watch, supply usage (cost, cost per ₱1,000 of sales, and days of stock left based on the last 28 days), ingredients used by recipe sales, and purchasing spend by supplier.' },
                         { name: 'Team', text: 'Orders and takings per cashier, split by payment method.' },
+                        { name: 'Senior/PWD', text: 'The Senior/PWD sales book: every discount given with the date, receipt, the person\'s name and ID, gross sales, VAT-exempt sales, VAT removed, discount and net. Filter by Senior, PWD or your own discounts, and **Export CSV** for your BIR records. Each export is recorded in the Audit Log.' },
                     ] },
-                    { type: 'tip', text: '**Gross sales** in the breakdown is before discounts. The gap between gross and net is your discounts (and tax).' },
+                    { type: 'tip', text: '**Gross sales** in the breakdown is before discounts. Between gross and net you\'ll see each discount type, the **VAT exemption** for Senior/PWD, and **Other discounts** (manual discounts, and Senior/PWD sales from before discounts were set up).' },
+                    { type: 'note', text: 'ID numbers are shown in full only to people with the **See discount holder IDs** permission (owners, and admins by default). Everyone else sees the last 4 characters.' },
                 ],
             },
             {
@@ -526,7 +530,7 @@ export const helpSections: HelpSection[] = [
             {
                 id: 'settings-profile',
                 title: 'Store profile',
-                summary: 'Name, type, locale, tax and stock rules.',
+                summary: 'Name, type, timezone and currency.',
                 blocks: [
                     { type: 'p', text: 'Open **Settings** (under **More**). Only the owner and members with the **Manage store & team** permission can change settings; everyone else sees them read-only.' },
                     { type: 'image', src: img('settings-profile'), caption: 'Settings → Store profile.' },
@@ -535,14 +539,9 @@ export const helpSections: HelpSection[] = [
                         { name: 'Store type', text: '**Retail** stores sell through the POS. **Warehouse** stores only hold and transfer stock, so they have no POS or sales history.' },
                         { name: 'Timezone', text: 'Decides which day sales and reports fall on.' },
                         { name: 'Currency', text: 'Used for every amount in this store.' },
-                        { name: 'Low stock threshold', text: 'Default level at which an item is flagged as low stock.' },
-                        { name: 'Tax rate (%)', text: 'Added to every POS ticket. Use 0 if your prices already include tax.' },
-                        { name: 'Senior/PWD Discount (%)', text: 'The percentage applied when the cashier ticks **Discount** on a ticket.' },
-                        { name: 'Cashier sales history limit', text: 'How many recent sales a cashier can see in Sales history. Leave blank for no limit.' },
-                        { name: 'Allow negative stock', text: 'When off, sales and adjustments that would take stock below zero are blocked.' },
-                        { name: 'Supply costs in profit', text: '**When bought**: net profit subtracts expenses logged in the **Supplies** category. **When used**: net profit uses the cost of supplies used from your counts and usage entries instead, so a bulk buy is spread over the months it lasts. Supplies expenses still appear under Expenses but aren\'t subtracted twice. Count supplies weekly if you choose this.' },
                     ] },
-                    { type: 'p', text: 'Click **Save changes** when you\'re done, or **Reset changes** to discard them.' },
+                    { type: 'p', text: 'Settings are grouped in the sidebar: **General**, **Selling** (payment methods, tax & discounts, sales channels), **Inventory & costs**, **Team** and **Integrations**.' },
+                    { type: 'p', text: 'Each page has its own **Save changes**, which saves only that page. A dot next to a page in the sidebar means it has changes you haven\'t saved yet; **Reset changes** discards them.' },
                 ],
             },
             {
@@ -552,6 +551,26 @@ export const helpSections: HelpSection[] = [
                 blocks: [
                     { type: 'p', text: 'Tick the payment methods your store accepts: Cash, Card, GCash, Maya, Bank Transfer and Other. Only ticked methods appear in the POS **Payment method** dropdown, and reports break sales down by method.' },
                     { type: 'image', src: img('settings-payment'), caption: 'Settings → Payment methods.' },
+                ],
+            },
+            {
+                id: 'settings-discounts',
+                title: 'Tax & discounts',
+                summary: 'VAT rate, Senior/PWD and your own discounts.',
+                blocks: [
+                    { type: 'p', text: 'Open **Settings → Tax & discounts**. The VAT rate is at the top; below it are the discounts cashiers can give at the POS.' },
+                    { type: 'image', src: img('settings-discounts'), caption: 'Settings → Tax & discounts.' },
+                    { type: 'fields', items: [
+                        { name: 'VAT rate (%)', text: 'Your prices already include VAT. The rate is used to show the VAT on tickets and receipts, and is what VAT-exempt discounts like Senior/PWD remove. Use 0 if the store isn\'t VAT-registered.' },
+                        { name: 'Senior Citizen / PWD', text: 'Set up for every store. At the POS the cashier picks **Senior Citizen** or **Person with Disability** and enters the name and ID, and reports keep the two separate. It can be turned off but not removed.' },
+                        { name: 'Percentage', text: 'The law sets 20%. You can change it, e.g. to 5% for basic necessities in a grocery; a warning shows while it differs from the law. Past sales keep the rate they were rung up with.' },
+                        { name: 'VAT-exempt', text: 'Removes the VAT before the percentage is taken off. On for Senior/PWD; usually off for your own discounts.' },
+                        { name: 'Applies to', text: '**Individual items**, **Whole sale**, or both.' },
+                        { name: 'Holder name / ID number', text: 'Whether the cashier must enter them: **Required**, **Optional** or **Don\'t ask**.' },
+                        { name: 'Round the discounted amount', text: 'Rounds the discounted total to a whole peso.' },
+                        { name: 'Allow on channel orders', text: 'Lets the discount be used on Grab and other channel tickets.' },
+                    ] },
+                    { type: 'tip', text: 'Click **Add discount** for your own, e.g. an employee meal at 10% or a fixed ₱50 off. Removed discounts stay on past sales.' },
                 ],
             },
             {
@@ -578,16 +597,29 @@ export const helpSections: HelpSection[] = [
             },
             {
                 id: 'settings-catalog',
-                title: 'Catalog defaults',
-                summary: 'Units, categories, subcategories and expense categories.',
+                title: 'Stock & catalog',
+                summary: 'Stock rules, units, categories and subcategories.',
                 blocks: [
-                    { type: 'p', text: 'Catalog defaults are the dropdown lists used when you create products, ingredients and expenses. Type a value and click **Add**; click **×** on a tag to remove it. Changes save automatically.' },
-                    { type: 'image', src: img('settings-catalog'), caption: 'Settings → Catalog defaults.' },
+                    { type: 'p', text: 'Open **Settings → Stock & catalog**. **Stock rules** are saved with **Save changes**. The **Catalog lists** are the dropdowns used when you create products and ingredients: type a value and click **Add**, or click **×** on a tag to remove it. List changes save automatically.' },
+                    { type: 'image', src: img('settings-catalog'), caption: 'Settings → Stock & catalog.' },
                     { type: 'fields', items: [
+                        { name: 'Low stock threshold', text: 'Default level at which an item is flagged as low stock.' },
+                        { name: 'Allow negative stock', text: 'When off, sales and adjustments that would take stock below zero are blocked.' },
                         { name: 'Units', text: 'Units for products and ingredients, e.g. pc, g, ml, bottle.' },
                         { name: 'Categories', text: 'Product categories. They also become the category filters in the POS.' },
                         { name: 'Subcategories', text: 'Optional groups inside each category, shown as a second filter row in the POS. Use the arrows to change their order.' },
-                        { name: 'Expense categories', text: 'Categories for recording expenses, such as Rent, Utilities or Supplies.' },
+                    ] },
+                ],
+            },
+            {
+                id: 'settings-expenses',
+                title: 'Expenses & profit',
+                summary: 'Expense categories and how supplies count in profit.',
+                blocks: [
+                    { type: 'image', src: img('settings-expenses'), caption: 'Settings → Expenses & profit.' },
+                    { type: 'fields', items: [
+                        { name: 'Expense categories', text: 'Categories for recording expenses, such as Rent, Utilities or Supplies. They save automatically.' },
+                        { name: 'Supply costs in profit', text: '**When bought**: net profit subtracts expenses logged in the **Supplies** category. **When used**: net profit uses the cost of supplies used from your counts and usage entries instead, so a bulk buy is spread over the months it lasts. Supplies expenses still appear under Expenses but aren\'t subtracted twice. Count supplies weekly if you choose this. Click **Save changes** after changing it.' },
                     ] },
                 ],
             },
@@ -619,6 +651,10 @@ export const helpSections: HelpSection[] = [
                 blocks: [
                     { type: 'p', text: 'Each role comes with a sensible set of permissions. In **Settings → Roles & permissions** the owner can turn individual permissions on or off for a role, for example allowing cashiers to void sales. Changes apply to everyone with that role.' },
                     { type: 'p', text: 'To make an exception for one person only, use the **Permissions** button next to them on the **Team → Members** tab.' },
+                    { type: 'fields', items: [
+                        { name: 'See discount holder IDs', text: 'Shows full Senior/PWD ID numbers on sales, receipts and the Senior/PWD sales book. Without it, only the last 4 characters show. Admins have it by default.' },
+                        { name: 'Cashier sales history limit', text: 'Under **Cashier access** on the same page: how many recent sales a cashier can see in Sales history. Leave blank for no limit.' },
+                    ] },
                 ],
             },
             {

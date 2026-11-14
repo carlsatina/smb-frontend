@@ -76,6 +76,10 @@
                             <option value="SALE">Whole sale</option>
                         </select>
                     </label>
+                </div>
+
+                <!-- Second row: what the cashier must enter about the customer. -->
+                <div class="dt-fields dt-fields--holder">
                     <label class="dt-field">
                         <span>Holder name</span>
                         <select v-model="card.draft.holderName" :disabled="!canEdit">
@@ -522,9 +526,13 @@ const formatMoney = (value: number) => {
 
 .dt-fields {
     display: grid;
-    grid-template-columns: 90px 130px repeat(3, minmax(0, 1fr));
+    grid-template-columns: 100px 140px minmax(0, 260px);
     gap: 0.75rem;
     align-items: end;
+}
+
+.dt-fields--holder {
+    grid-template-columns: repeat(2, minmax(0, 220px));
 }
 
 .dt-field {
@@ -746,12 +754,17 @@ const formatMoney = (value: number) => {
 
 @media (max-width: 900px) {
     .dt-fields {
+        grid-template-columns: 100px 140px minmax(0, 1fr);
+    }
+
+    .dt-fields.dt-fields--holder {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 520px) {
-    .dt-fields {
+    .dt-fields,
+    .dt-fields.dt-fields--holder {
         grid-template-columns: minmax(0, 1fr);
     }
 

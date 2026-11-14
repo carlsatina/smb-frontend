@@ -20,45 +20,21 @@
             <div class="st-body">
 
                 <!-- Left sidebar nav -->
-                <nav class="st-sidebar">
-                    <div class="st-sidebar-group">
-                        <span class="st-sidebar-group-label">Store</span>
-                        <button class="st-sidebar-item" :class="{ 'is-active': activeSection === 'profile' }" @click="activeSection = 'profile'">
-                            <mdicon name="store-outline" size="16" />
-                            Store profile
-                        </button>
-                        <button class="st-sidebar-item" :class="{ 'is-active': activeSection === 'payment' }" @click="activeSection = 'payment'">
-                            <mdicon name="credit-card-outline" size="16" />
-                            Payment methods
-                        </button>
-                        <button class="st-sidebar-item" :class="{ 'is-active': activeSection === 'channels' }" @click="activeSection = 'channels'">
-                            <mdicon name="moped-outline" size="16" />
-                            Sales channels
-                        </button>
-                        <button class="st-sidebar-item" :class="{ 'is-active': activeSection === 'discounts' }" @click="activeSection = 'discounts'">
-                            <mdicon name="sale-outline" size="16" />
-                            Discounts
-                        </button>
-                        <button class="st-sidebar-item" :class="{ 'is-active': activeSection === 'catalog' }" @click="activeSection = 'catalog'">
-                            <mdicon name="format-list-bulleted" size="16" />
-                            Catalog defaults
-                        </button>
-                        <button class="st-sidebar-item" :class="{ 'is-active': activeSection === 'team' }" @click="activeSection = 'team'">
-                            <mdicon name="account-group-outline" size="16" />
-                            Team
-                            <span v-if="pendingInvites.length" class="st-sidebar-badge">{{ pendingInvites.length }}</span>
-                        </button>
-                        <button class="st-sidebar-item" :class="{ 'is-active': activeSection === 'permissions' }" @click="activeSection = 'permissions'">
-                            <mdicon name="shield-account-outline" size="16" />
-                            Roles &amp; permissions
-                        </button>
-                        <button class="st-sidebar-item" :class="{ 'is-active': activeSection === 'ai' }" @click="activeSection = 'ai'">
-                            <mdicon name="robot-outline" size="16" />
-                            AI integration
-                        </button>
-                        <button v-if="isOwner" class="st-sidebar-item" :class="{ 'is-active': activeSection === 'mcp' }" @click="activeSection = 'mcp'">
-                            <mdicon name="connection" size="16" />
-                            MCP server
+                <nav class="st-sidebar" aria-label="Settings sections">
+                    <div v-for="group in sidebarGroups" :key="group.label" class="st-sidebar-group">
+                        <span class="st-sidebar-group-label">{{ group.label }}</span>
+                        <button
+                            v-for="item in group.items"
+                            :key="item.id"
+                            class="st-sidebar-item"
+                            :class="{ 'is-active': activeSection === item.id }"
+                            :aria-current="activeSection === item.id ? 'page' : undefined"
+                            @click="activeSection = item.id"
+                        >
+                            <mdicon :name="item.icon" size="16" />
+                            {{ item.label }}
+                            <span v-if="item.id === 'team' && pendingInvites.length" class="st-sidebar-badge">{{ pendingInvites.length }}</span>
+                            <span v-else-if="dirtySections.has(item.id)" class="st-sidebar-dirty" title="Unsaved changes" aria-label="Unsaved changes"></span>
                         </button>
                     </div>
 
@@ -82,9 +58,9 @@
                         <section v-if="activeSection === 'profile'" class="st-section">
                             <div class="st-section-header">
                                 <h2 class="st-section-title">Store profile</h2>
-                                <p class="st-section-sub">Basic identity, locale, and inventory defaults for this store.</p>
+                                <p class="st-section-sub">The store's name, type, timezone and currency.</p>
                             </div>
-                            <form class="st-form" @submit.prevent="saveSettings">
+                            <form class="st-form" @submit.prevent="saveSection('profile')">
                                 <div class="st-form-grid">
                                     <label class="st-field">
                                         Store name
@@ -102,6 +78,7 @@
                                         <select v-model="storeForm.timezone" :disabled="!canEdit">
                                             <option v-for="tz in timezoneOptions" :key="tz" :value="tz">{{ tz }}</option>
                                         </select>
+                                        <span class="st-field-hint">Decides which day sales and reports fall on.</span>
                                     </label>
                                     <label class="st-field">
                                         Currency
@@ -109,45 +86,12 @@
                                             <option v-for="c in currencyOptions" :key="c" :value="c">{{ c }}</option>
                                         </select>
                                     </label>
-                                    <label class="st-field">
-                                        Low stock threshold
-                                        <input v-model.number="storeForm.lowStockThreshold" type="number" min="0" step="0.01" placeholder="0" :disabled="!canEdit" />
-                                    </label>
-                                    <label class="st-field">
-                                        Tax rate (%)
-                                        <input v-model.number="storeForm.defaultTaxRate" type="number" min="0" max="100" step="0.01" placeholder="0" :disabled="!canEdit" />
-                                    </label>
-                                    <label class="st-field">
-                                        Supply costs in profit
-                                        <select v-model="storeForm.supplyCostBasis" :disabled="!canEdit">
-                                            <option value="PURCHASE">When bought (Supplies expenses)</option>
-                                            <option value="USAGE">When used (supply counts)</option>
-                                        </select>
-                                        <span class="st-field-hint">
-                                            <template v-if="storeForm.supplyCostBasis === 'USAGE'">
-                                                Net profit uses the cost of supplies used instead of expenses in the "Supplies" category, so a bulk buy doesn't hit one month. Count supplies weekly.
-                                            </template>
-                                            <template v-else>
-                                                Net profit subtracts expenses logged in the "Supplies" category when you buy them.
-                                            </template>
-                                        </span>
-                                    </label>
-                                    <label class="st-field">
-                                        Cashier sales history limit
-                                        <input v-model.number="storeForm.cashierSalesHistoryLimit" type="number" min="1" step="1" placeholder="No limit" :disabled="!canEdit" />
-                                        <span class="st-field-hint">Max recent sales shown to cashier role. Leave blank for no limit.</span>
-                                    </label>
                                 </div>
-                                <label class="st-toggle-field">
-                                    <input v-model="storeForm.allowNegativeStock" type="checkbox" :disabled="!canEdit" />
-                                    <span class="st-toggle-track"></span>
-                                    <span class="st-toggle-label">Allow negative stock</span>
-                                </label>
                                 <p v-if="!canEdit" class="st-permission-note">Your role is {{ currentStore?.role }}. You need the “Manage store &amp; team” permission to edit settings.</p>
-                                <div class="st-form-footer">
-                                    <button class="st-btn-ghost" type="button" @click="resetForm">Reset changes</button>
-                                    <button class="st-btn-primary" type="submit" :disabled="!canEdit || !storeForm.name || isSaving">
-                                        {{ isSaving ? 'Saving…' : 'Save changes' }}
+                                <div v-else class="st-form-footer">
+                                    <button class="st-btn-ghost" type="button" :disabled="!dirtySections.has('profile')" @click="resetSection('profile')">Reset changes</button>
+                                    <button class="st-btn-primary" type="submit" :disabled="!storeForm.name || !dirtySections.has('profile') || savingSection !== null">
+                                        {{ savingSection === 'profile' ? 'Saving…' : 'Save changes' }}
                                     </button>
                                 </div>
                             </form>
@@ -159,7 +103,7 @@
                                 <h2 class="st-section-title">Payment methods</h2>
                                 <p class="st-section-sub">Choose which payment methods are available at the POS.</p>
                             </div>
-                            <form class="st-form" @submit.prevent="saveSettings">
+                            <form class="st-form" @submit.prevent="saveSection('payment')">
                                 <div class="st-pm-grid">
                                     <label v-for="pm in allPaymentMethods" :key="pm.value" class="st-pm-option" :class="{ 'st-pm-option--disabled': !canEdit }">
                                         <input type="checkbox" :value="pm.value" v-model="storeForm.paymentMethods" :disabled="!canEdit" />
@@ -167,22 +111,45 @@
                                     </label>
                                 </div>
                                 <p v-if="!canEdit" class="st-permission-note">You need the “Manage store &amp; team” permission to edit settings.</p>
-                                <div class="st-form-footer">
-                                    <button class="st-btn-ghost" type="button" @click="resetForm">Reset changes</button>
-                                    <button class="st-btn-primary" type="submit" :disabled="!canEdit || isSaving">
-                                        {{ isSaving ? 'Saving…' : 'Save changes' }}
+                                <div v-else class="st-form-footer">
+                                    <button class="st-btn-ghost" type="button" :disabled="!dirtySections.has('payment')" @click="resetSection('payment')">Reset changes</button>
+                                    <button class="st-btn-primary" type="submit" :disabled="!dirtySections.has('payment') || savingSection !== null">
+                                        {{ savingSection === 'payment' ? 'Saving…' : 'Save changes' }}
                                     </button>
                                 </div>
                             </form>
                         </section>
 
-                        <!-- ── Catalog defaults ── -->
+                        <!-- ── Stock & catalog ── -->
                         <section v-if="activeSection === 'catalog'" class="st-section">
                             <div class="st-section-header">
-                                <h2 class="st-section-title">Catalog defaults</h2>
-                                <p class="st-section-sub">Define the unit and category dropdowns used when creating products.</p>
+                                <h2 class="st-section-title">Stock &amp; catalog</h2>
+                                <p class="st-section-sub">Stock rules, and the unit and category lists used for products and ingredients.</p>
                             </div>
+                            <form class="st-form st-subform" @submit.prevent="saveSection('stock')">
+                                <h3 class="st-subform-title">Stock rules</h3>
+                                <div class="st-form-grid">
+                                    <label class="st-field">
+                                        Low stock threshold
+                                        <input v-model.number="storeForm.lowStockThreshold" type="number" min="0" step="0.01" placeholder="0" :disabled="!canEdit" />
+                                        <span class="st-field-hint">Default level at which an item is flagged as low stock.</span>
+                                    </label>
+                                </div>
+                                <label class="st-toggle-field">
+                                    <input v-model="storeForm.allowNegativeStock" type="checkbox" :disabled="!canEdit" />
+                                    <span class="st-toggle-track"></span>
+                                    <span class="st-toggle-label">Allow negative stock</span>
+                                </label>
+                                <span class="st-field-hint">When off, sales and adjustments that would take stock below zero are blocked.</span>
+                                <div v-if="canEdit" class="st-form-footer">
+                                    <button class="st-btn-ghost" type="button" :disabled="!dirtySections.has('stock')" @click="resetSection('stock')">Reset changes</button>
+                                    <button class="st-btn-primary" type="submit" :disabled="!dirtySections.has('stock') || savingSection !== null">
+                                        {{ savingSection === 'stock' ? 'Saving…' : 'Save changes' }}
+                                    </button>
+                                </div>
+                            </form>
                             <div class="st-form">
+                                <h3 class="st-subform-title">Catalog lists</h3>
                                 <div class="st-catalog-box">
                                     <div class="st-catalog-group">
                                         <span class="st-catalog-label">Units</span>
@@ -272,9 +239,23 @@
                                             </div>
                                         </div>
                                     </div>
+                                </div>
+                                <p v-if="!canEdit" class="st-permission-note">You need the “Manage store &amp; team” permission to edit settings.</p>
+                                <span v-else class="st-field-hint">Units, categories and subcategories are saved automatically.</span>
+                            </div>
+                        </section>
+
+                        <!-- ── Expenses & profit ── -->
+                        <section v-if="activeSection === 'expenses'" class="st-section">
+                            <div class="st-section-header">
+                                <h2 class="st-section-title">Expenses &amp; profit</h2>
+                                <p class="st-section-sub">Expense categories, and how supply purchases count toward net profit.</p>
+                            </div>
+                            <div class="st-form st-subform">
+                                <h3 class="st-subform-title">Expense categories</h3>
+                                <div class="st-catalog-box">
                                     <div class="st-catalog-group">
-                                        <span class="st-catalog-label">Expense categories</span>
-                                        <div class="st-catalog-input">
+                                                                                <div class="st-catalog-input">
                                             <input v-model="newExpenseCategory" type="text" placeholder="Add expense category" :disabled="!canEdit || isCatalogSaving" @keydown.enter.prevent="addExpenseCategoryOption" />
                                             <button class="st-btn-ghost" type="button" :disabled="!canEdit || isCatalogSaving || !newExpenseCategory.trim()" @click="addExpenseCategoryOption">Add</button>
                                         </div>
@@ -287,9 +268,35 @@
                                         <div v-else class="st-catalog-empty">No expense categories configured.</div>
                                     </div>
                                 </div>
-                                <p v-if="!canEdit" class="st-permission-note">You need the “Manage store &amp; team” permission to edit settings.</p>
-                                <span v-else class="st-field-hint">Units, categories and subcategories are saved automatically.</span>
+                                <span v-if="canEdit" class="st-field-hint">Expense categories are saved automatically.</span>
                             </div>
+                            <form class="st-form" @submit.prevent="saveSection('expenses')">
+                                <h3 class="st-subform-title">Profit</h3>
+                                <div class="st-form-grid">
+                                    <label class="st-field">
+                                        Supply costs in profit
+                                        <select v-model="storeForm.supplyCostBasis" :disabled="!canEdit">
+                                            <option value="PURCHASE">When bought (Supplies expenses)</option>
+                                            <option value="USAGE">When used (supply counts)</option>
+                                        </select>
+                                        <span class="st-field-hint">
+                                            <template v-if="storeForm.supplyCostBasis === 'USAGE'">
+                                                Net profit uses the cost of supplies used instead of expenses in the "Supplies" category, so a bulk buy doesn't hit one month. Count supplies weekly.
+                                            </template>
+                                            <template v-else>
+                                                Net profit subtracts expenses logged in the "Supplies" category when you buy them.
+                                            </template>
+                                        </span>
+                                    </label>
+                                </div>
+                                <p v-if="!canEdit" class="st-permission-note">You need the “Manage store &amp; team” permission to edit settings.</p>
+                                <div v-else class="st-form-footer">
+                                    <button class="st-btn-ghost" type="button" :disabled="!dirtySections.has('expenses')" @click="resetSection('expenses')">Reset changes</button>
+                                    <button class="st-btn-primary" type="submit" :disabled="!dirtySections.has('expenses') || savingSection !== null">
+                                        {{ savingSection === 'expenses' ? 'Saving…' : 'Save changes' }}
+                                    </button>
+                                </div>
+                            </form>
                         </section>
 
                         <!-- ── Sales channels ── -->
@@ -307,12 +314,31 @@
                         <!-- ── Discounts ── -->
                         <section v-if="activeSection === 'discounts' && currentStore" class="st-section">
                             <div class="st-section-header">
-                                <h2 class="st-section-title">Discounts</h2>
+                                <h2 class="st-section-title">Tax &amp; discounts</h2>
                                 <p class="st-section-sub">
-                                    Discounts cashiers can give at the POS, on individual items or the whole sale.
-                                    Senior Citizen and PWD follow the law: VAT is removed first, then 20% off.
+                                    The store's VAT rate, and the discounts cashiers can give on individual items or the whole sale.
                                 </p>
                             </div>
+                            <form class="st-form st-subform" @submit.prevent="saveSection('tax')">
+                                <h3 class="st-subform-title">VAT</h3>
+                                <div class="st-form-grid">
+                                    <label class="st-field">
+                                        VAT rate (%)
+                                        <input v-model.number="storeForm.defaultTaxRate" type="number" min="0" max="100" step="0.01" placeholder="0" :disabled="!canEdit" />
+                                        <span class="st-field-hint">
+                                            Prices already include VAT; this shows the VAT on receipts and is what VAT-exempt discounts
+                                            (Senior/PWD) remove. Use 0 if the store isn't VAT-registered.
+                                        </span>
+                                    </label>
+                                </div>
+                                <div v-if="canEdit" class="st-form-footer">
+                                    <button class="st-btn-ghost" type="button" :disabled="!dirtySections.has('tax')" @click="resetSection('tax')">Reset changes</button>
+                                    <button class="st-btn-primary" type="submit" :disabled="!dirtySections.has('tax') || savingSection !== null">
+                                        {{ savingSection === 'tax' ? 'Saving…' : 'Save changes' }}
+                                    </button>
+                                </div>
+                            </form>
+                            <h3 class="st-subform-title">Discounts</h3>
                             <DiscountTypesPanel :can-edit="canEdit" />
                         </section>
 
@@ -323,6 +349,22 @@
                                 <p class="st-section-sub">Choose what each role can do in this store. Changes apply to everyone with that role.</p>
                             </div>
                             <RolePermissionsPanel :store-id="currentStore.id" />
+                            <form class="st-form st-subform st-subform--after" @submit.prevent="saveSection('access')">
+                                <h3 class="st-subform-title">Cashier access</h3>
+                                <div class="st-form-grid">
+                                    <label class="st-field">
+                                        Cashier sales history limit
+                                        <input v-model.number="storeForm.cashierSalesHistoryLimit" type="number" min="1" step="1" placeholder="No limit" :disabled="!canEdit" />
+                                        <span class="st-field-hint">How many recent sales cashiers can see in Sales history. Leave blank for no limit.</span>
+                                    </label>
+                                </div>
+                                <div v-if="canEdit" class="st-form-footer">
+                                    <button class="st-btn-ghost" type="button" :disabled="!dirtySections.has('access')" @click="resetSection('access')">Reset changes</button>
+                                    <button class="st-btn-primary" type="submit" :disabled="!dirtySections.has('access') || savingSection !== null">
+                                        {{ savingSection === 'access' ? 'Saving…' : 'Save changes' }}
+                                    </button>
+                                </div>
+                            </form>
                         </section>
 
                         <!-- ── Team ── -->
@@ -681,7 +723,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { deleteStore, updateStore, updateStoreAiSettings, testStoreAiConnection, listStoreAiModels, type AiProvider, type AiConnectionTestResult } from '@/api/stores';
 import { useToast } from '@/composables/useToast';
@@ -726,7 +768,6 @@ const storeForm = reactive({
     supplyCostBasis: 'PURCHASE' as 'PURCHASE' | 'USAGE',
     lowStockThreshold: 0,
     defaultTaxRate: 0,
-    defaultDiscount: 0,
     cashierSalesHistoryLimit: null as number | null,
     paymentMethods: ['CASH', 'CARD', 'TRANSFER', 'GCASH', 'MAYA', 'OTHER'] as string[],
     unitOptions: [...DEFAULT_UNIT_OPTIONS],
@@ -764,9 +805,101 @@ const allPaymentMethods = [
     { value: 'OTHER', label: 'Other' },
 ];
 
-const activeSection = ref<'profile' | 'payment' | 'channels' | 'discounts' | 'catalog' | 'team' | 'permissions' | 'ai' | 'mcp' | 'danger'>('profile');
+type SettingsPage =
+    | 'profile'
+    | 'payment'
+    | 'discounts'
+    | 'channels'
+    | 'catalog'
+    | 'expenses'
+    | 'team'
+    | 'permissions'
+    | 'ai'
+    | 'mcp'
+    | 'danger';
 
-const isSaving = ref(false);
+const SETTINGS_PAGES: SettingsPage[] = [
+    'profile', 'payment', 'discounts', 'channels', 'catalog', 'expenses', 'team', 'permissions', 'ai', 'mcp', 'danger',
+];
+
+const activeSection = ref<SettingsPage>('profile');
+
+const sidebarGroups = computed(() => [
+    {
+        label: 'General',
+        items: [{ id: 'profile' as const, label: 'Store profile', icon: 'store-outline' }],
+    },
+    {
+        label: 'Selling',
+        items: [
+            { id: 'payment' as const, label: 'Payment methods', icon: 'credit-card-outline' },
+            { id: 'discounts' as const, label: 'Tax & discounts', icon: 'sale-outline' },
+            { id: 'channels' as const, label: 'Sales channels', icon: 'moped-outline' },
+        ],
+    },
+    {
+        label: 'Inventory & costs',
+        items: [
+            { id: 'catalog' as const, label: 'Stock & catalog', icon: 'package-variant-closed' },
+            { id: 'expenses' as const, label: 'Expenses & profit', icon: 'cash-multiple' },
+        ],
+    },
+    {
+        label: 'Team',
+        items: [
+            { id: 'team' as const, label: 'Team', icon: 'account-group-outline' },
+            { id: 'permissions' as const, label: 'Roles & permissions', icon: 'shield-account-outline' },
+        ],
+    },
+    {
+        label: 'Integrations',
+        items: [
+            { id: 'ai' as const, label: 'AI integration', icon: 'robot-outline' },
+            ...(isOwner.value ? [{ id: 'mcp' as const, label: 'MCP server', icon: 'connection' }] : []),
+        ],
+    },
+]);
+
+// Each form saves only its own fields, so an unsaved edit on one page survives
+// saving another (they all live in one storeForm).
+const FORM_FIELDS = {
+    profile: ['name', 'storeType', 'timezone', 'currency'],
+    payment: ['paymentMethods'],
+    tax: ['defaultTaxRate'],
+    stock: ['lowStockThreshold', 'allowNegativeStock'],
+    expenses: ['supplyCostBasis'],
+    access: ['cashierSalesHistoryLimit'],
+} as const satisfies Record<string, ReadonlyArray<keyof typeof storeForm>>;
+type FormSection = keyof typeof FORM_FIELDS;
+type FormField = (typeof FORM_FIELDS)[FormSection][number];
+
+// The page each form is on (for the sidebar's unsaved-changes dot).
+const FORM_PAGE: Record<FormSection, SettingsPage> = {
+    profile: 'profile',
+    payment: 'payment',
+    tax: 'discounts',
+    stock: 'catalog',
+    expenses: 'expenses',
+    access: 'permissions',
+};
+
+// Last values loaded from the server, as JSON, per form field.
+const savedFields = ref<Partial<Record<FormField, string>>>({});
+const savingSection = ref<FormSection | null>(null);
+
+const isFieldDirty = (field: FormField) => savedFields.value[field] !== JSON.stringify(storeForm[field]);
+
+// Holds both form sections ('tax') and the pages they're on ('discounts').
+const dirtySections = computed(() => {
+    const dirty = new Set<string>();
+    (Object.keys(FORM_FIELDS) as FormSection[]).forEach((section) => {
+        if (FORM_FIELDS[section].some(isFieldDirty)) {
+            dirty.add(section);
+            dirty.add(FORM_PAGE[section]);
+        }
+    });
+    return dirty;
+});
 const isCatalogSaving = ref(false);
 const isAiSaving = ref(false);
 
@@ -868,31 +1001,62 @@ const normalizeOptions = (options: string[], fallback: string[]) => {
     return normalized.length > 0 ? normalized : [...fallback];
 };
 
-const resetForm = () => {
-    if (!currentStore.value) return;
-    storeForm.name = currentStore.value.name;
-    storeForm.storeType = currentStore.value.storeType ?? 'RETAIL';
-    storeForm.timezone = currentStore.value.timezone;
-    storeForm.currency = currentStore.value.currency;
-    storeForm.allowNegativeStock = currentStore.value.allowNegativeStock;
-    storeForm.supplyCostBasis = currentStore.value.supplyCostBasis ?? 'PURCHASE';
-    storeForm.lowStockThreshold = currentStore.value.lowStockThreshold ?? 0;
-    storeForm.defaultTaxRate = currentStore.value.defaultTaxRate ?? 0;
-    storeForm.defaultDiscount = currentStore.value.defaultDiscount ?? 0;
-    storeForm.cashierSalesHistoryLimit = currentStore.value.cashierSalesHistoryLimit ?? null;
+// The store's saved values in form shape.
+const serverValues = () => {
+    const store = currentStore.value!;
     const validMethodSet = new Set(allPaymentMethods.map((m) => m.value));
-    const loadedMethods = (currentStore.value.paymentMethods ?? []).filter((m) => validMethodSet.has(m));
-    storeForm.paymentMethods = loadedMethods.length > 0
-        ? loadedMethods
-        : ['CASH', 'CARD', 'TRANSFER', 'GCASH', 'MAYA', 'OTHER'];
+    const loadedMethods = (store.paymentMethods ?? []).filter((m) => validMethodSet.has(m));
+    return {
+        name: store.name,
+        storeType: store.storeType ?? 'RETAIL',
+        timezone: store.timezone,
+        currency: store.currency,
+        allowNegativeStock: store.allowNegativeStock,
+        supplyCostBasis: store.supplyCostBasis ?? 'PURCHASE',
+        lowStockThreshold: store.lowStockThreshold ?? 0,
+        defaultTaxRate: store.defaultTaxRate ?? 0,
+        cashierSalesHistoryLimit: store.cashierSalesHistoryLimit ?? null,
+        paymentMethods: loadedMethods.length > 0 ? loadedMethods : ['CASH', 'CARD', 'TRANSFER', 'GCASH', 'MAYA', 'OTHER'],
+    } satisfies Record<FormField, unknown>;
+};
+
+const assignField = <K extends FormField>(field: K, value: (typeof storeForm)[K]) => {
+    storeForm[field] = Array.isArray(value) ? ([...value] as typeof value) : value;
+};
+
+/**
+ * Loads the form from the current store. With `keepEdits`, fields with unsaved
+ * changes are left alone (used when the store refreshes after another save).
+ */
+const loadForm = ({ keepEdits = false } = {}) => {
+    if (!currentStore.value) return;
+    const fresh = serverValues();
+    const nextSaved: Partial<Record<FormField, string>> = {};
+    (Object.keys(fresh) as FormField[]).forEach((field) => {
+        if (!(keepEdits && isFieldDirty(field))) {
+            assignField(field, fresh[field] as never);
+        }
+        nextSaved[field] = JSON.stringify(fresh[field]);
+    });
+    savedFields.value = nextSaved;
+
+    // Catalog lists save as soon as they change, so they always follow the server.
     storeForm.unitOptions = normalizeOptions(currentStore.value.unitOptions ?? [], DEFAULT_UNIT_OPTIONS);
     storeForm.categoryOptions = normalizeOptions(currentStore.value.categoryOptions ?? [], DEFAULT_CATEGORY_OPTIONS);
     storeForm.expenseCategoryOptions = normalizeOptions(currentStore.value.expenseCategoryOptions ?? [], DEFAULT_EXPENSE_CATEGORY_OPTIONS);
     storeForm.subcategoryOptions = { ...(currentStore.value.subcategoryOptions ?? {}) };
-    newUnit.value = '';
-    newCategory.value = '';
-    newExpenseCategory.value = '';
-    syncAiForm();
+    if (!keepEdits) {
+        newUnit.value = '';
+        newCategory.value = '';
+        newExpenseCategory.value = '';
+        syncAiForm();
+    }
+};
+
+const resetSection = (section: FormSection) => {
+    if (!currentStore.value) return;
+    const fresh = serverValues();
+    FORM_FIELDS[section].forEach((field) => assignField(field, fresh[field] as never));
 };
 
 // Reloads the AI form from the current store. The API key field is always cleared
@@ -1179,23 +1343,35 @@ const removeExpenseCategoryOption = async (category: string) => {
     }
 };
 
-const saveSettings = async () => {
-    if (!currentStore.value || !canEdit.value) return;
-    isSaving.value = true;
-    try {
-        const validMethodSet = new Set(allPaymentMethods.map((m) => m.value));
-        const cleanPaymentMethods = (storeForm.paymentMethods ?? []).filter((m) => validMethodSet.has(m));
+const SECTION_SAVED_MESSAGE: Record<FormSection, string> = {
+    profile: 'Store profile saved.',
+    payment: 'Payment methods saved.',
+    tax: 'VAT rate saved.',
+    stock: 'Stock rules saved.',
+    expenses: 'Profit setting saved.',
+    access: 'Cashier access saved.',
+};
 
-        const payload = {
-            ...storeForm,
-            paymentMethods: cleanPaymentMethods.length > 0 ? cleanPaymentMethods : ['CASH'],
-            unitOptions: normalizeOptions(storeForm.unitOptions, DEFAULT_UNIT_OPTIONS),
-            categoryOptions: normalizeOptions(storeForm.categoryOptions, DEFAULT_CATEGORY_OPTIONS),
-            expenseCategoryOptions: normalizeOptions(storeForm.expenseCategoryOptions, DEFAULT_EXPENSE_CATEGORY_OPTIONS),
-        };
+const saveSection = async (section: FormSection) => {
+    if (!currentStore.value || !canEdit.value || savingSection.value) return;
+    savingSection.value = section;
+    try {
+        const payload: Record<string, unknown> = {};
+        FORM_FIELDS[section].forEach((field) => {
+            payload[field] = storeForm[field];
+        });
+        if (section === 'payment') {
+            const validMethodSet = new Set(allPaymentMethods.map((m) => m.value));
+            const clean = storeForm.paymentMethods.filter((m) => validMethodSet.has(m));
+            payload.paymentMethods = clean.length > 0 ? clean : ['CASH'];
+        }
         await updateStore(currentStore.value.id, payload);
+        // The refresh below keeps other pages' unsaved edits (see loadForm).
+        FORM_FIELDS[section].forEach((field) => {
+            savedFields.value[field] = JSON.stringify(storeForm[field]);
+        });
         await storeContext.fetchStores();
-        showToast('Store settings updated.', 'success');
+        showToast(SECTION_SAVED_MESSAGE[section], 'success');
     } catch (error: any) {
         const details = error?.body?.error?.details;
         let message = error?.body?.error?.message || 'Unable to update store settings.';
@@ -1205,7 +1381,7 @@ const saveSettings = async () => {
         }
         showToast(message, 'error');
     } finally {
-        isSaving.value = false;
+        savingSection.value = null;
     }
 };
 
@@ -1552,6 +1728,8 @@ const refreshSettings = async () => {
 };
 
 // ── Lifecycle ─────────────────────────────────────────────────
+let loadedStoreId: string | null = null;
+
 onMounted(async () => {
     if (!storeContext.stores.length) {
         await storeContext.fetchStores();
@@ -1559,12 +1737,13 @@ onMounted(async () => {
     if (routeStoreId.value) {
         storeContext.setCurrentStore(routeStoreId.value);
     }
-    resetForm();
+    loadForm();
+    loadedStoreId = currentStore.value?.id ?? null;
 
     // Support deep-linking via ?section=team etc.
     const qs = route.query.section as string | undefined;
-    if (qs && ['profile', 'payment', 'channels', 'catalog', 'team', 'permissions', 'ai', 'mcp', 'danger'].includes(qs)) {
-        activeSection.value = qs as typeof activeSection.value;
+    if (qs && (SETTINGS_PAGES as string[]).includes(qs)) {
+        activeSection.value = qs as SettingsPage;
     }
 
     await Promise.all([loadCurrentUser(), userContext.fetchMe()]);
@@ -1577,12 +1756,31 @@ watch(
     () => currentStore.value,
     async (store) => {
         if (!store) return;
-        resetForm();
-        if (activeSection.value === 'team') {
+        // Same store refreshed (e.g. after a save): keep unsaved edits on other pages.
+        const switched = store.id !== loadedStoreId;
+        loadedStoreId = store.id;
+        loadForm({ keepEdits: !switched });
+        if (switched && activeSection.value === 'team') {
             isTeamLoaded.value = false;
             await loadTeam();
         }
     },
+);
+
+// On phones the sidebar is a scrolling tab strip; keep the open page's tab visible.
+watch(
+    activeSection,
+    async () => {
+        await nextTick();
+        const strip = document.querySelector<HTMLElement>('.st-sidebar');
+        const tab = strip?.querySelector<HTMLElement>('.st-sidebar-item.is-active');
+        // Only the horizontal strip scrolls; on desktop scrollWidth == clientWidth and this does nothing.
+        if (!strip || !tab || strip.scrollWidth <= strip.clientWidth) return;
+        const stripBox = strip.getBoundingClientRect();
+        const tabBox = tab.getBoundingClientRect();
+        strip.scrollLeft += tabBox.left - stripBox.left - (stripBox.width - tabBox.width) / 2;
+    },
+    { flush: 'post' }
 );
 
 watch(activeSection, async (section) => {
@@ -1686,6 +1884,7 @@ watch(
     gap: 2rem;
     align-items: start;
 }
+
 
 /* ── Left sidebar ── */
 .st-sidebar {
@@ -1982,6 +2181,36 @@ watch(
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
+}
+
+/* A page with several parts (e.g. Stock rules + Catalog lists): a divider between them. */
+.st-subform {
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--c-border);
+}
+
+.st-subform--after {
+    padding-top: 1.5rem;
+    padding-bottom: 0;
+    border-top: 1px solid var(--c-border);
+    border-bottom: none;
+}
+
+.st-subform-title {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--c-text);
+}
+
+/* Sidebar: this page has unsaved changes. */
+.st-sidebar-dirty {
+    width: 7px;
+    height: 7px;
+    margin-left: auto;
+    border-radius: 999px;
+    background: #f59e0b;
+    flex-shrink: 0;
 }
 
 
@@ -2730,5 +2959,45 @@ watch(
     justify-content: flex-end;
     gap: 0.6rem;
     margin-top: 1.25rem;
+}
+
+/*
+ * Desktop: sidebar and content form one panel, like macOS System Settings.
+ * The tinted sidebar column and its divider are painted by the panel's
+ * background, so the sidebar itself can stay sticky while long pages scroll.
+ * Phones keep the separate tab strip + card (see the 900px media query).
+ */
+@media (min-width: 901px) {
+    .st-body {
+        gap: 0;
+        border: 1px solid var(--c-border);
+        border-radius: 14px;
+        background: linear-gradient(
+            to right,
+            #f8fafc 0,
+            #f8fafc 220px,
+            var(--c-border) 220px,
+            var(--c-border) 221px,
+            var(--c-surface) 221px
+        );
+    }
+
+    .st-sidebar {
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        padding: 1rem 0.6rem;
+    }
+
+    .st-section {
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        padding: 1.75rem 2rem;
+    }
+
+    .st-content > .st-state {
+        margin: 1.5rem;
+    }
 }
 </style>
