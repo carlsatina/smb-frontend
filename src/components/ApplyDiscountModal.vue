@@ -67,6 +67,23 @@
                         </p>
                     </div>
 
+                    <div v-if="selected.holderTypes?.length && !attachTo" class="ad-field">
+                        <span>ID type</span>
+                        <div class="ad-segment" role="radiogroup" aria-label="ID type">
+                            <button
+                                v-for="option in selected.holderTypes"
+                                :key="option.code"
+                                type="button"
+                                role="radio"
+                                :aria-checked="holderType === option.code"
+                                :class="{ 'is-active': holderType === option.code }"
+                                @click="holderType = option.code"
+                            >
+                                {{ option.name }}
+                            </button>
+                        </div>
+                    </div>
+
                     <template v-if="!attachTo">
                         <label v-if="selected.holderName !== 'OFF'" class="ad-field">
                             <span>Name{{ selected.holderName === 'OPTIONAL' ? ' (optional)' : '' }}</span>
@@ -101,6 +118,8 @@ export type ApplyDiscountResult = {
     qty: number;
     // LINE only: add the item to this existing discount (same person) instead of a new one.
     attachTo: string | null;
+    // Senior/PWD: SC or PWD.
+    holderType: string | null;
     holderName: string | null;
     holderIdNumber: string | null;
     dinerCount?: number;
@@ -126,6 +145,7 @@ const storeContext = useStoreContextStore();
 const typeId = ref('');
 const attachTo = ref('');
 const qty = ref(1);
+const holderType = ref('');
 const holderName = ref('');
 const holderIdNumber = ref('');
 const dinerCount = ref(1);
@@ -142,6 +162,7 @@ watch(
         if (!show) return;
         typeId.value = props.types.length === 1 ? props.types[0].id : '';
         attachTo.value = '';
+        holderType.value = '';
         holderName.value = '';
         holderIdNumber.value = '';
         dinerCount.value = 1;
@@ -152,9 +173,14 @@ watch(
     { immediate: true }
 );
 
+watch(holderType, () => {
+    error.value = '';
+});
+
 // A Senior/PWD discount usually covers one portion; other discounts default to the whole line.
 watch(selected, (type) => {
     attachTo.value = '';
+    holderType.value = '';
     error.value = '';
     qty.value = type && !type.statutory && props.item ? props.item.qty : 1;
 });
@@ -183,6 +209,10 @@ const submit = () => {
         }
     }
     if (!attachTo.value) {
+        if (type.holderTypes?.length && !holderType.value) {
+            error.value = `Choose ${type.holderTypes.map((option) => option.name).join(' or ')}.`;
+            return;
+        }
         if (type.holderName === 'REQUIRED' && !holderName.value.trim()) {
             error.value = 'Enter the name.';
             return;
@@ -196,6 +226,7 @@ const submit = () => {
         discountTypeId: type.id,
         qty: count || 1,
         attachTo: attachTo.value || null,
+        holderType: type.holderTypes?.length && !attachTo.value ? holderType.value : null,
         holderName: type.holderName === 'OFF' ? null : holderName.value.trim() || null,
         holderIdNumber: type.holderIdNumber === 'OFF' ? null : holderIdNumber.value.trim() || null,
         ...(needsDiners.value
@@ -288,6 +319,32 @@ const formatMoney = (value: number) => {
     border-color: var(--c-accent, #0d9488);
     box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
     background: #f0fdfa;
+}
+
+.ad-segment {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 0.35rem;
+}
+
+.ad-segment button {
+    border: 1px solid var(--c-border, #e2e8f0);
+    border-radius: 8px;
+    background: #fff;
+    padding: 0.55rem 0.5rem;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--c-text, #0f172a);
+    cursor: pointer;
+}
+
+.ad-segment button.is-active {
+    border-color: var(--c-accent, #0d9488);
+    background: #f0fdfa;
+    color: var(--c-accent-dark, #0f766e);
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
 }
 
 .ad-row {

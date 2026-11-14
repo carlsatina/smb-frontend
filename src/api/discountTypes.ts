@@ -22,6 +22,10 @@ export type DiscountType = {
     archived: boolean;
     sortOrder: number;
     lockedFields: string[];
+    // Senior/PWD: the cashier picks one; the sale records that code (SC or PWD).
+    holderTypes: Array<{ code: string; name: string }>;
+    // Senior/PWD: the legal rate and VAT rule, to warn when the owner changes them.
+    legalDefaults: { value: number; removesVat: boolean } | null;
 };
 
 export type DiscountTypeInput = {

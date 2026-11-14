@@ -459,6 +459,8 @@ const load = async (saleId: string) => {
             scope: entry.scope,
             holderName: entry.holderName,
             holderIdNumber: entry.holderIdNumber,
+            // Senior/PWD keeps the ID type it was rung up as.
+            holderType: entry.code,
             ...(entry.dinerCount ? { dinerCount: entry.dinerCount, holderCount: entry.holderCount ?? 1 } : {}),
             label: entry.holderName ? `${entry.code} · ${entry.holderName}` : `${entry.code} · ${entry.scope === 'SALE' ? 'whole sale' : entry.name}`,
             snapshot: {
@@ -601,8 +603,9 @@ const applyDiscount = (result: ApplyDiscountResult) => {
             scope: discountModal.mode,
             holderName: result.holderName,
             holderIdNumber: result.holderIdNumber,
+            ...(result.holderType ? { holderType: result.holderType } : {}),
             ...(result.dinerCount ? { dinerCount: result.dinerCount, holderCount: result.holderCount } : {}),
-            label: `${type?.code ?? 'Discount'} · ${result.holderName || (discountModal.mode === 'SALE' ? 'whole sale' : type?.name ?? '')}`,
+            label: `${result.holderType || type?.code || 'Discount'} · ${result.holderName || (discountModal.mode === 'SALE' ? 'whole sale' : type?.name ?? '')}`,
         });
     }
     if (discountModal.mode === 'SALE') return;

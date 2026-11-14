@@ -19,6 +19,8 @@ export type SaleDiscountInput = {
     // Whole-sale Senior/PWD on a group meal.
     dinerCount?: number;
     holderCount?: number;
+    // Senior/PWD: which ID the holder showed (SC or PWD).
+    holderType?: string | null;
 };
 
 export type SaleDiscountDetail = {

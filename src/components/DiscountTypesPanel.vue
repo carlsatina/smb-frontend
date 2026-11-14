@@ -20,9 +20,9 @@
                         :disabled="!canEdit"
                         aria-label="Discount name"
                     />
-                    <span v-if="card.statutory" class="dt-badge" title="Rate and VAT rule are set by law">
-                        <mdicon name="lock-outline" size="13" />
-                        Set by law
+                    <span v-if="card.statutory" class="dt-badge" title="Senior Citizen (RA 9994) and PWD (RA 10754)">
+                        <mdicon name="scale-balance" size="13" />
+                        Required by law
                     </span>
                     <label class="dt-switch">
                         <input v-model="card.draft.isActive" type="checkbox" :disabled="!canEdit" />
@@ -42,8 +42,9 @@
                         />
                     </label>
                     <label class="dt-field">
-                        <span>Amount</span>
-                        <div class="dt-amount">
+                        <span>{{ isLocked(card, 'method') ? 'Percentage' : 'Discount' }}</span>
+                        <!-- One control: the number, with its unit inside on the right. -->
+                        <div class="dt-amount" :class="{ 'is-disabled': !canEdit }">
                             <input
                                 v-model.number="card.draft.value"
                                 type="number"
@@ -52,8 +53,16 @@
                                 step="0.01"
                                 inputmode="decimal"
                                 :disabled="!canEdit || isLocked(card, 'value')"
+                                :aria-label="card.draft.method === 'PERCENT' ? 'Percentage' : `Amount in ${currencySymbol}`"
                             />
-                            <select v-model="card.draft.method" :disabled="!canEdit || isLocked(card, 'method')" aria-label="Percent or fixed amount">
+                            <span v-if="isLocked(card, 'method')" class="dt-amount-unit">%</span>
+                            <select
+                                v-else
+                                v-model="card.draft.method"
+                                class="dt-amount-unit"
+                                :disabled="!canEdit"
+                                aria-label="Percent or fixed amount"
+                            >
                                 <option value="PERCENT">%</option>
                                 <option value="FIXED">{{ currencySymbol }}</option>
                             </select>
@@ -85,6 +94,15 @@
                     </label>
                 </div>
 
+                <p v-if="card.holderTypes.length" class="dt-holder-types">
+                    <mdicon name="card-account-details-outline" size="14" />
+                    <span>
+                        The cashier picks
+                        <strong>{{ card.holderTypes.map((type) => `${type.name} (${type.code})`).join(' or ') }}</strong>.
+                        They stay separate in reports and the Senior/PWD sales book.
+                    </span>
+                </p>
+
                 <div class="dt-checks">
                     <label class="dt-check">
                         <input v-model="card.draft.removesVat" type="checkbox" :disabled="!canEdit || isLocked(card, 'removesVat')" />
@@ -99,6 +117,11 @@
                         Allow on channel orders (e.g. Grab)
                     </label>
                 </div>
+
+                <p v-if="legalWarning(card)" class="dt-warning" role="note">
+                    <mdicon name="alert-outline" size="15" />
+                    <span>{{ legalWarning(card) }}</span>
+                </p>
 
                 <div class="dt-preview">
                     <span>Example:</span>
@@ -151,7 +174,7 @@
             </div>
             <p v-if="!canEdit" class="dt-note">Only owners and admins with “Manage store &amp; team” can change discounts.</p>
             <p v-else class="dt-note">
-                Removed discounts stay on past sales. Senior Citizen and PWD can be turned off but not removed.
+                Removed discounts stay on past sales. Senior Citizen / PWD can be turned off but not removed.
             </p>
         </template>
 
@@ -191,6 +214,8 @@ type Card = {
     id: string | null;
     statutory: boolean;
     lockedFields: string[];
+    holderTypes: DiscountType['holderTypes'];
+    legalDefaults: DiscountType['legalDefaults'];
     saved: Draft;
     draft: Draft;
     saving: boolean;
@@ -234,6 +259,8 @@ const toCard = (type: DiscountType): Card => ({
     id: type.id,
     statutory: type.statutory,
     lockedFields: type.lockedFields,
+    holderTypes: type.holderTypes ?? [],
+    legalDefaults: type.legalDefaults ?? null,
     saved: toDraft(type),
     draft: toDraft(type),
     saving: false,
@@ -277,6 +304,20 @@ const validate = (card: Card) => {
     return '';
 };
 
+// Senior/PWD may be changed (e.g. 5% on basic necessities), but not by accident.
+const legalWarning = (card: Card) => {
+    const legal = card.legalDefaults;
+    if (!legal) return '';
+    const changes: string[] = [];
+    if (Number(card.draft.value) !== legal.value) changes.push(`the law sets ${legal.value}%`);
+    if (card.draft.removesVat !== legal.removesVat) {
+        changes.push(legal.removesVat ? 'Senior/PWD purchases are normally VAT-exempt' : 'it is normally not VAT-exempt');
+    }
+    return changes.length
+        ? `Different from the usual Senior/PWD discount: ${changes.join(', and ')}. Change this only if it applies to your store (e.g. 5% on basic necessities for groceries). Past sales keep the rate they were rung up with.`
+        : '';
+};
+
 const discard = (card: Card) => {
     card.draft = { ...card.saved };
     card.error = '';
@@ -301,6 +342,8 @@ const addBlank = () => {
         id: null,
         statutory: false,
         lockedFields: [],
+        holderTypes: [],
+        legalDefaults: null,
         saved: { ...draft },
         draft,
         saving: false,
@@ -357,7 +400,7 @@ const confirmRemove = async () => {
 const previewTotal = (card: Card, price: number) => {
     try {
         const draft = normalized(card.draft);
-        const type = { ...draft, id: 'preview', statutory: false, archived: false, isActive: true };
+        const type = { ...draft, id: 'preview', statutory: false, archived: false, isActive: true, holderTypes: [] };
         const { lines } = applySaleDiscounts({
             lines: [{ qty: 1, unitPrice: price, discountRef: 'p' }],
             applications: [{ ref: 'p', discountTypeId: 'preview', scope: 'LINE' }],
@@ -479,7 +522,7 @@ const formatMoney = (value: number) => {
 
 .dt-fields {
     display: grid;
-    grid-template-columns: 90px 150px repeat(3, minmax(0, 1fr));
+    grid-template-columns: 90px 130px repeat(3, minmax(0, 1fr));
     gap: 0.75rem;
     align-items: end;
 }
@@ -497,9 +540,65 @@ const formatMoney = (value: number) => {
 }
 
 .dt-amount {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 64px;
-    gap: 0.35rem;
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--c-border, #e2e8f0);
+    border-radius: 8px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.dt-amount:focus-within {
+    border-color: var(--c-accent, #0d9488);
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+}
+
+.dt-amount.is-disabled {
+    background: #f8fafc;
+}
+
+.dt-card .dt-amount input {
+    flex: 1;
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+}
+
+.dt-card .dt-amount input:focus {
+    box-shadow: none;
+}
+
+/* No spinner arrows inside the combined field; typing is quicker. */
+.dt-card .dt-amount input::-webkit-outer-spin-button,
+.dt-card .dt-amount input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.dt-card .dt-amount input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.dt-card .dt-amount .dt-amount-unit {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    border: none;
+    border-left: 1px solid var(--c-border, #e2e8f0);
+    border-radius: 0;
+    background: #f8fafc;
+    padding: 0 0.65rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--c-muted, #64748b);
+}
+
+.dt-card .dt-amount select.dt-amount-unit {
+    cursor: pointer;
+    box-shadow: none;
 }
 
 .dt-switch,
@@ -528,6 +627,39 @@ const formatMoney = (value: number) => {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem 1.25rem;
+}
+
+.dt-holder-types,
+.dt-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+}
+
+.dt-holder-types {
+    color: var(--c-muted, #64748b);
+}
+
+.dt-holder-types strong {
+    color: var(--c-text, #0f172a);
+    font-weight: 600;
+}
+
+.dt-warning {
+    padding: 0.55rem 0.7rem;
+    border-radius: 8px;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+}
+
+.dt-holder-types :deep(svg),
+.dt-warning :deep(svg) {
+    flex-shrink: 0;
+    margin-top: 0.1rem;
 }
 
 .dt-preview {

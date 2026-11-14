@@ -1685,7 +1685,7 @@ const lineNetTotal = (item: CartItem) => roundCents(lineTotal(item) - lineDiscou
 
 const holderLabel = (entry: SaleDiscountInput) => {
     const type = discountTypeMap.value.get(entry.discountTypeId);
-    const code = type?.code ?? 'Discount';
+    const code = entry.holderType || type?.code || 'Discount';
     const who = entry.holderName?.trim();
     const share = entry.scope === 'SALE' && entry.dinerCount ? ` (${entry.holderCount}/${entry.dinerCount} diners)` : '';
     return `${code}${who ? ` · ${who}` : entry.scope === 'SALE' ? ' · whole sale' : ''}${share}`;
@@ -1748,6 +1748,7 @@ const applyDiscount = (result: ApplyDiscountResult) => {
             scope: discountModal.mode,
             holderName: result.holderName,
             holderIdNumber: result.holderIdNumber,
+            ...(result.holderType ? { holderType: result.holderType } : {}),
             ...(result.dinerCount ? { dinerCount: result.dinerCount, holderCount: result.holderCount } : {}),
         });
     }

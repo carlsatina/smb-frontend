@@ -108,11 +108,15 @@ const isExporting = ref(false);
 const error = ref('');
 let requestSeq = 0;
 
-// Senior/PWD first, then the store's own discounts (including removed ones, for old sales).
+// Senior and PWD first (as separate chips), then the store's own discounts (including removed ones).
 const codeOptions = computed(() =>
     [...types.value]
         .sort((a, b) => Number(b.statutory) - Number(a.statutory) || a.sortOrder - b.sortOrder)
-        .map((type) => ({ code: type.code, label: type.statutory ? type.code : type.name }))
+        .flatMap((type) =>
+            type.holderTypes?.length
+                ? type.holderTypes.map((option) => ({ code: option.code, label: option.code }))
+                : [{ code: type.code, label: type.statutory ? type.code : type.name }]
+        )
 );
 
 const toggleCode = (code: string) => {
