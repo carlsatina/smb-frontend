@@ -568,6 +568,7 @@
         </div>
 
         <IngredientModal
+            noun="ingredient"
             :open="showIngredientModal"
             @close="showIngredientModal = false"
             @created="onIngredientCreated"

@@ -104,27 +104,28 @@ export const helpSections: HelpSection[] = [
         articles: [
             {
                 id: 'create-ingredient',
-                title: 'Add an ingredient',
+                title: 'Add an item or supply',
                 summary: 'Raw materials, packaging, and store supplies like gloves and trash bags.',
                 blocks: [
-                    { type: 'p', text: 'Ingredients are what your recipe products are made from, such as milk, coffee beans or syrup, plus packaging like cups and lids. Each time a recipe product is sold, its ingredients are deducted from stock. The same page also tracks **supplies** the store uses up but doesn\'t sell, such as gloves, alcohol and trash bags.' },
+                    { type: 'p', text: '**Items & Supplies** holds everything you stock that isn\'t sold as-is: **raw materials** your recipe products are made from (milk, coffee beans, syrup), **packaging** like cups and lids, and **supplies** the store uses up but doesn\'t sell, such as gloves, alcohol and trash bags. Each time a recipe product is sold, the raw materials in its recipe (its ingredients) are deducted from stock.' },
                     { type: 'steps', items: [
                         { text: 'Open **Items & Supplies** (in the top bar or under **More**).' },
-                        { text: 'Click **New ingredient**.', image: img('ingredients-list'), caption: 'The Items & Supplies page.' },
-                        { text: 'Enter the name, choose the unit and category, and enter the cost per unit.', image: img('ingredient-modal'), caption: 'The Add ingredient form.' },
+                        { text: 'Click **New item**.', image: img('ingredients-list'), caption: 'The Items & Supplies page.' },
+                        { text: 'Enter the name, choose the unit and category, and enter the cost per unit.', image: img('ingredient-modal'), caption: 'The Add item form.' },
                         { text: 'If you buy it in a bigger unit than you use, fill in the **Purchase unit** section (see below).' },
-                        { text: 'Click **Create ingredient**.' },
+                        { text: 'Click **Create item**.' },
                     ] },
                     { type: 'fields', items: [
-                        { name: 'Name', text: 'What the ingredient is called, e.g. "Fresh milk" or "16oz cup".' },
+                        { name: 'Name', text: 'What the item is called, e.g. "Fresh milk", "16oz cup" or "Trash bags".' },
                         { name: 'Unit', text: 'The unit you measure it in for recipes (g, ml, pc…). The list comes from **Settings → Stock & catalog**.' },
                         { name: 'Category', text: '**Raw material** for things that go into the product. **Packaging** for cups, lids, bags and straws; only packaging can be used as takeout packaging on a product. **Supply** for things the store uses but that aren\'t part of a product, like gloves, alcohol and trash bags. Supplies are never deducted by sales and can\'t be added to a recipe or as packaging. Record their use on the **Supplies** page (see **Count and record supplies**).' },
                         { name: 'Cost per unit', text: 'What one unit costs you. Recipe costs and margins are calculated from this.' },
                         { name: 'Purchase unit (optional)', text: 'The unit you buy it in, e.g. "Gallon" or "Box".' },
                         { name: 'Units per purchase unit', text: 'How many recipe units are in one purchase unit, e.g. 3.785 L per Gallon. Purchase orders can then be entered in gallons while stock is tracked in litres.' },
                     ] },
-                    { type: 'tip', text: 'New ingredients start with zero stock. Record what you have on hand with a **stock adjustment**.' },
-                    { type: 'p', text: 'Have many ingredients? Owners and admins can bulk-add them from a CSV file: on the Items & Supplies page, open **Import / Export** and choose **Download template**, fill it in, then choose **Import CSV**.' },
+                    { type: 'tip', text: 'New items start with zero stock. Record what you have on hand with a **stock adjustment**.' },
+                    { type: 'note', text: 'When you add one from a product\'s recipe, the same form is titled **Add ingredient**.' },
+                    { type: 'p', text: 'Have many items? Owners and admins can bulk-add them from a CSV file: on the Items & Supplies page, open **Import / Export** and choose **Download template**, fill it in, then choose **Import CSV**.' },
                 ],
             },
             {

@@ -4,7 +4,7 @@
 
         <ConfirmModal
             v-model:show="showDeleteModal"
-            title="Delete ingredient"
+            title="Delete item"
             :message="`Are you sure you want to delete '${ingredientToDelete?.name}'? This action cannot be undone.`"
             confirm-text="Delete"
             cancel-text="Cancel"
@@ -23,7 +23,7 @@
         <CsvImportPreviewModal
             :show="showImportPreview"
             :file="pendingImportFile"
-            title="Import Ingredients"
+            title="Import items"
             :confirming="isImporting"
             @confirm="confirmImport"
             @cancel="cancelImport"
@@ -70,7 +70,7 @@
                         @click="openCreateModal"
                     >
                         <mdicon name="plus" size="16" />
-                        New ingredient
+                        New item
                     </button>
                     <span v-else-if="storeContext.currentStoreId" class="readonly-chip">View-only access</span>
                 </div>
@@ -83,7 +83,7 @@
             <template v-else>
                 <!-- STAT STRIP (doubles as filters) -->
                 <SkeletonLoader v-if="isLoading" variant="kpi" :count="5" />
-                <div v-else class="stat-strip" role="group" aria-label="Filter ingredients">
+                <div v-else class="stat-strip" role="group" aria-label="Filter items">
                     <button
                         type="button"
                         class="stat"
@@ -169,13 +169,13 @@
                         </div>
                     </div>
 
-                    <SkeletonLoader v-if="isLoading" :rows="8" label="Loading ingredients…" />
+                    <SkeletonLoader v-if="isLoading" :rows="8" label="Loading items…" />
                     <template v-else>
                         <div class="table-wrap">
                             <table class="ingredients-table">
                                 <thead>
                                     <tr>
-                                        <th>Ingredient</th>
+                                        <th>Item</th>
                                         <th class="num">Cost per unit</th>
                                         <th>Purchase unit</th>
                                         <th>Status</th>
@@ -234,7 +234,7 @@
                                         <td :colspan="canWrite ? 5 : 4" class="empty-cell">
                                             <div class="empty-state">
                                                 <mdicon name="flask-outline" size="32" class="empty-icon" />
-                                                <p class="empty-heading">No ingredients found</p>
+                                                <p class="empty-heading">No items found</p>
                                                 <p class="empty-sub">{{ emptyMessage }}</p>
                                             </div>
                                         </td>
@@ -245,7 +245,7 @@
 
                         <div v-if="filteredIngredients.length > 0" class="pagination">
                             <div class="pagination-info">
-                                <span>{{ filteredIngredients.length }} ingredient{{ filteredIngredients.length !== 1 ? 's' : '' }}</span>
+                                <span>{{ filteredIngredients.length }} item{{ filteredIngredients.length !== 1 ? 's' : '' }}</span>
                                 <label class="pagination-size">
                                     <span>Show</span>
                                     <select v-model.number="pageSize">
@@ -367,7 +367,7 @@ const handleExport = async () => {
         a.click();
         URL.revokeObjectURL(url);
     } catch {
-        showToast('Unable to export ingredients.', 'error');
+        showToast('Unable to export items.', 'error');
     } finally {
         isExporting.value = false;
     }
@@ -460,12 +460,12 @@ const closeIngredientModal = () => {
 };
 
 const onIngredientCreated = () => {
-    showToast('Ingredient created.', 'success');
+    showToast('Item created.', 'success');
     loadIngredients();
 };
 
 const onIngredientUpdated = () => {
-    showToast('Ingredient updated.', 'success');
+    showToast('Item updated.', 'success');
     loadIngredients();
 };
 
@@ -480,12 +480,12 @@ const confirmDelete = async () => {
     isDeleting.value = true;
     try {
         await deleteIngredient(storeContext.currentStoreId, ingredientToDelete.value.id);
-        showToast('Ingredient deleted.', 'success');
+        showToast('Item deleted.', 'success');
         showDeleteModal.value = false;
         ingredientToDelete.value = null;
         await loadIngredients();
     } catch (error: any) {
-        const message = error?.body?.error?.message || 'Unable to delete ingredient.';
+        const message = error?.body?.error?.message || 'Unable to delete item.';
         showToast(message, 'error');
     } finally {
         isDeleting.value = false;
@@ -524,12 +524,12 @@ const filteredIngredients = computed(() => {
 });
 
 const emptyMessage = computed(() => {
-    if (searchQuery.value.trim()) return 'No ingredients match your search.';
-    if (statusFilter.value === 'INACTIVE') return 'No inactive ingredients.';
+    if (searchQuery.value.trim()) return 'No items match your search.';
+    if (statusFilter.value === 'INACTIVE') return 'No inactive items.';
     if (categoryFilter.value === 'PACKAGING') return 'No packaging items yet.';
     if (categoryFilter.value === 'RAW_MATERIAL') return 'No raw materials yet.';
     if (categoryFilter.value === 'SUPPLY') return 'No supplies yet. Add gloves, alcohol, trash bags and other items the store uses.';
-    return 'Add your first ingredient to start building recipes.';
+    return 'Add raw materials, packaging and supplies to start tracking stock.';
 });
 
 const totalPages = computed(() => {

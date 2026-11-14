@@ -4,7 +4,7 @@
             <div class="ingr-panel" role="dialog" aria-modal="true">
 
                 <div class="ingr-header">
-                    <h2 class="ingr-title">{{ isEditMode ? 'Edit ingredient' : 'Add ingredient' }}</h2>
+                    <h2 class="ingr-title">{{ isEditMode ? `Edit ${noun}` : `Add ${noun}` }}</h2>
                     <button type="button" class="ingr-close" @click="close" aria-label="Close">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -47,7 +47,7 @@
                         <span>Purchase unit <span class="ingr-optional">optional</span></span>
                     </div>
                     <p class="ingr-help">
-                        Set a purchase unit if you buy this ingredient in bulk (e.g. Gallon) but use it in smaller amounts (e.g. L) per recipe.
+                        Set a purchase unit if you buy this {{ noun }} in bulk (e.g. Gallon) but use it in smaller amounts (e.g. L).
                     </p>
                     <div class="ingr-grid">
                         <label class="ingr-field">
@@ -74,7 +74,7 @@
                     <div class="ingr-footer">
                         <button type="button" class="ingr-btn-ghost" @click="close">Cancel</button>
                         <button type="submit" class="ingr-btn-primary" :disabled="saving || !form.name">
-                            {{ saving ? (isEditMode ? 'Updating…' : 'Creating…') : (isEditMode ? 'Update ingredient' : 'Create ingredient') }}
+                            {{ saving ? (isEditMode ? 'Updating…' : 'Creating…') : (isEditMode ? `Update ${noun}` : `Create ${noun}`) }}
                         </button>
                     </div>
                 </form>
@@ -90,10 +90,16 @@ import { createIngredient, updateIngredient, IngredientCategory, IngredientRespo
 import { useStoreContextStore } from '@/stores/storeContext';
 import { DEFAULT_UNIT_OPTIONS } from '@/utils/catalogDefaults';
 
-const props = defineProps<{
-    open: boolean;
-    ingredient?: IngredientResponse | null;
-}>();
+const props = withDefaults(
+    defineProps<{
+        open: boolean;
+        ingredient?: IngredientResponse | null;
+        // "item" on Items & Supplies (raw materials, packaging, supplies);
+        // "ingredient" when opened from a recipe.
+        noun?: string;
+    }>(),
+    { ingredient: null, noun: 'item' }
+);
 
 const emit = defineEmits<{
     (event: 'close'): void;
