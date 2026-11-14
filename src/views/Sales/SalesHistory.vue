@@ -312,10 +312,31 @@
                                                 <div v-for="item in sale.items" :key="item.id" class="item-line">
                                                     <span class="item-qty">{{ item.qty }}×</span>
                                                     <span class="item-name">{{ item.name }}</span>
+                                                    <span
+                                                        v-if="item.discountRef && discountCode(sale, item.discountRef)"
+                                                        class="item-discount-tag"
+                                                    >{{ discountCode(sale, item.discountRef) }}</span>
+                                                </div>
+                                            </div>
+                                            <div v-if="saleDiscountLines(sale).length" class="discount-lines">
+                                                <div
+                                                    v-for="line in saleDiscountLines(sale)"
+                                                    :key="line.key"
+                                                    class="discount-line"
+                                                    :title="line.title"
+                                                >
+                                                    <mdicon name="tag-outline" size="12" />
+                                                    <span class="discount-line__label">{{ line.label }}</span>
+                                                    <span class="discount-line__amount">−{{ formatMoney(line.amount) }}</span>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td class="sale-total">{{ formatMoney(sale.total) }}</td>
+                                        <td class="sale-total">
+                                            {{ formatMoney(sale.total) }}
+                                            <div v-if="sale.discount > 0" class="sale-total__was">
+                                                <s>{{ formatMoney(sale.subtotal) }}</s>
+                                            </div>
+                                        </td>
                                         <td>
                                             <span class="status-pill" :class="statusClass(sale.status)">
                                                 {{ formatStatus(sale.status) }}
@@ -760,6 +781,31 @@ const escapeHtml = (value: string) =>
         .replaceAll('>', '&gt;')
         .replaceAll('"', '&quot;')
         .replaceAll("'", '&#39;');
+
+// Who got which discount on a listed sale. Amounts include the VAT removed
+// (what the customer saved); older sales only have a total discount.
+const saleDiscountLines = (sale: SaleSummary) => {
+    const discounts = sale.discounts ?? [];
+    if (!discounts.length) {
+        return sale.discount > 0 ? [{ key: 'manual', label: 'Discount', amount: sale.discount, title: 'Discount' }] : [];
+    }
+    return discounts.map((entry) => {
+        const who = entry.holderName || (entry.scope === 'SALE' ? 'whole sale' : entry.name);
+        const share = entry.scope === 'SALE' && entry.dinerCount ? ` (${entry.holderCount}/${entry.dinerCount} diners)` : '';
+        const saved = entry.amount + entry.vatRemoved;
+        return {
+            key: entry.id,
+            label: `${entry.code} · ${who}${share}`,
+            amount: saved,
+            title:
+                entry.vatRemoved > 0
+                    ? `${entry.name}: ${formatMoney(entry.amount)} off + ${formatMoney(entry.vatRemoved)} VAT removed`
+                    : `${entry.name}: ${formatMoney(entry.amount)} off`,
+        };
+    });
+};
+
+const discountCode = (sale: SaleSummary, ref: string) => sale.discounts?.find((entry) => entry.id === ref)?.code ?? '';
 
 const buildReceiptMarkup = (sale: SaleDetail) => {
     const receiptNumber = sale.receiptNumber ? `#${sale.receiptNumber}` : '—';
@@ -1818,6 +1864,51 @@ watch(
     font-weight: 700;
     text-align: right;
     font-variant-numeric: tabular-nums;
+}
+
+.sale-total__was {
+    font-size: 0.72rem;
+    font-weight: 400;
+    color: var(--c-muted);
+}
+
+.item-discount-tag {
+    flex-shrink: 0;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background: #f0fdfa;
+    color: #0f766e;
+    font-size: 0.65rem;
+    font-weight: 700;
+}
+
+.discount-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin-top: 0.35rem;
+    padding-top: 0.3rem;
+    border-top: 1px dashed var(--c-border);
+}
+
+.discount-line {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.74rem;
+    color: #0f766e;
+}
+
+.discount-line__label {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.discount-line__amount {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
 }
 
 .actions-cell {

@@ -508,7 +508,21 @@
                                 <dt>Gross sales</dt>
                                 <dd>{{ formatMoney(salesSummary.grossSales) }}</dd>
                             </div>
-                            <div class="breakdown-row">
+                            <template v-if="discountBreakdown.hasDetail">
+                                <div v-for="row in discountBreakdown.byType" :key="row.code" class="breakdown-row">
+                                    <dt>{{ row.name }} ({{ row.count }})</dt>
+                                    <dd class="breakdown-neg">−{{ formatMoney(row.amount) }}</dd>
+                                </div>
+                                <div v-if="discountBreakdown.vatExemption > 0" class="breakdown-row">
+                                    <dt>VAT exemption (Senior/PWD)</dt>
+                                    <dd class="breakdown-neg">−{{ formatMoney(discountBreakdown.vatExemption) }}</dd>
+                                </div>
+                                <div v-if="discountBreakdown.other > 0" class="breakdown-row">
+                                    <dt>Other discounts</dt>
+                                    <dd class="breakdown-neg">−{{ formatMoney(discountBreakdown.other) }}</dd>
+                                </div>
+                            </template>
+                            <div v-else class="breakdown-row">
                                 <dt>Discounts</dt>
                                 <dd class="breakdown-neg">−{{ formatMoney(salesSummary.discounts) }}</dd>
                             </div>
@@ -530,6 +544,11 @@
                             </div>
                         </dl>
                     </section>
+                </div>
+
+                <!-- ═══════════ SENIOR/PWD BOOK ═══════════ -->
+                <div v-else-if="activeTab === 'discounts'" :key="`discounts-${revealKey}`" class="reports-grid reports-reveal">
+                    <DiscountBookCard :from="filters.from" :to="filters.to" />
                 </div>
 
                 <!-- ═══════════ PRODUCTS ═══════════ -->
@@ -968,6 +987,7 @@ import HeroSparkline from './HeroSparkline.vue';
 import { useStoreContextStore } from '@/stores/storeContext';
 import { canAccess } from '@/utils/roleAccess';
 import SkeletonLoader from '@/components/SkeletonLoader.vue';
+import DiscountBookCard from '@/components/DiscountBookCard.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -989,16 +1009,30 @@ const filters = reactive({
 const activeRange = ref<'TODAY' | 'LAST_7' | 'LAST_30' | 'THIS_MONTH' | null>('TODAY');
 const isSettingRange = ref(false);
 
-type TabId = 'overview' | 'products' | 'inventory' | 'team';
+type TabId = 'overview' | 'products' | 'inventory' | 'team' | 'discounts';
 
 const TABS: { id: TabId; label: string; icon: string }[] = [
     { id: 'overview', label: 'Overview', icon: 'view-dashboard-outline' },
     { id: 'products', label: 'Products', icon: 'tag-outline' },
     { id: 'inventory', label: 'Inventory', icon: 'archive-outline' },
     { id: 'team', label: 'Team', icon: 'account-group-outline' },
+    { id: 'discounts', label: 'Senior/PWD', icon: 'tag-outline' },
 ];
 
 const activeTab = ref<TabId>('overview');
+
+// Gross − these rows = net. Sales before configurable discounts land in "Other".
+const discountBreakdown = computed(() => {
+    const summary = salesSummary.value;
+    const byType = summary.discountsByType ?? [];
+    const vatExemption = summary.vatExemption ?? 0;
+    return {
+        hasDetail: byType.length > 0 || vatExemption > 0,
+        byType,
+        vatExemption,
+        other: summary.otherDiscounts ?? 0,
+    };
+});
 
 const isLoading = ref(true);
 // Bumped after every load so the hero and report cards re-trigger their

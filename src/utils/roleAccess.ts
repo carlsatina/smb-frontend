@@ -4,6 +4,7 @@ export type PermissionKey =
     | 'pos.use'
     | 'sales.void'
     | 'sales.edit'
+    | 'discounts.viewHolders'
     | 'inventory.view'
     | 'inventory.manage'
     | 'reports.view'
@@ -27,6 +28,7 @@ const DEFAULT_PERMISSIONS: Record<Exclude<StoreRole, 'OWNER'>, PermissionKey[]> 
         'pos.use',
         'sales.void',
         'sales.edit',
+        'discounts.viewHolders',
         'inventory.view',
         'inventory.manage',
         'reports.view',

@@ -41,8 +41,10 @@ export type DiscountTypeInput = {
 
 const base = (storeId: string) => `/api/v1/stores/${storeId}/discount-types`;
 
-export const listDiscountTypes = (storeId: string) =>
-    apiClient.request<{ discountTypes: DiscountType[] }>(base(storeId));
+export const listDiscountTypes = (storeId: string, options: { includeArchived?: boolean } = {}) =>
+    apiClient.request<{ discountTypes: DiscountType[] }>(
+        `${base(storeId)}${options.includeArchived ? '?includeArchived=true' : ''}`
+    );
 
 export const createDiscountType = (storeId: string, input: DiscountTypeInput) =>
     apiClient.request<{ discountType: DiscountType }>(base(storeId), { method: 'POST', body: input });

@@ -46,6 +46,20 @@ export type SaleSummaryItem = {
     id: string;
     name: string;
     qty: number;
+    discountRef?: string;
+};
+
+// Discount on a listed sale (no ID numbers in lists).
+export type SaleSummaryDiscount = {
+    id: string;
+    code: string;
+    name: string;
+    scope: 'LINE' | 'SALE';
+    holderName: string | null;
+    dinerCount: number | null;
+    holderCount: number | null;
+    amount: number;
+    vatRemoved: number;
 };
 
 export type SaleSummary = {
@@ -65,6 +79,8 @@ export type SaleSummary = {
     voidedAt: string | null;
     editedAt?: string | null;
     itemCount: number;
+    vatRemoved?: number;
+    discounts?: SaleSummaryDiscount[];
     cashier?: {
         id: string;
         fullName?: string | null;

@@ -19,9 +19,23 @@ export type SalesByDayResponse = {
     days: SalesByDayRecord[];
 };
 
+export type DiscountByType = {
+    code: string;
+    name: string;
+    // Discount given, excluding VAT removed.
+    amount: number;
+    vatRemoved: number;
+    count: number;
+};
+
 export type SalesSummaryTotals = {
     grossSales: number;
+    // Total reduction = vatExemption + Σ discountsByType.amount + otherDiscounts.
     discounts: number;
+    vatExemption?: number;
+    discountsByType?: DiscountByType[];
+    // Manual discounts and Senior/PWD sales from before configurable discounts.
+    otherDiscounts?: number;
     tax: number;
     netSales: number;
     orderCount: number;
@@ -410,3 +424,56 @@ export const getProductMargins = (
         `/api/v1/stores/${storeId}/reports/product-margins${query ? `?${query}` : ''}`
     );
 };
+
+export type DiscountBookEntry = {
+    id: string;
+    saleId: string;
+    receiptNumber: number | null;
+    soldAt: string;
+    code: string;
+    name: string;
+    scope: 'LINE' | 'SALE';
+    holderName: string | null;
+    // Masked (****1234) without "See discount holder IDs".
+    holderIdNumber: string | null;
+    dinerCount: number | null;
+    holderCount: number | null;
+    grossSales: number;
+    vatExemptSales: number;
+    vatRemoved: number;
+    discount: number;
+    netSales: number;
+};
+
+export type DiscountBookResponse = {
+    range: { from: string; to: string };
+    timeZone: string;
+    idsRevealed: boolean;
+    truncated: boolean;
+    entries: DiscountBookEntry[];
+    totals: {
+        count: number;
+        grossSales: number;
+        vatExemptSales: number;
+        vatRemoved: number;
+        discount: number;
+        netSales: number;
+    };
+};
+
+const discountBookQuery = (params: { from?: string; to?: string; codes?: string[] }) => {
+    const search = new URLSearchParams();
+    if (params.from) search.set('from', params.from);
+    if (params.to) search.set('to', params.to);
+    if (params.codes?.length) search.set('codes', params.codes.join(','));
+    const query = search.toString();
+    return query ? `?${query}` : '';
+};
+
+// Senior/PWD sales book (one row per discount given, with the holder).
+export const getDiscountBook = (storeId: string, params: { from?: string; to?: string; codes?: string[] }) =>
+    apiClient.request<DiscountBookResponse>(`/api/v1/stores/${storeId}/reports/discount-book${discountBookQuery(params)}`);
+
+// CSV download; every export is recorded in the audit log.
+export const exportDiscountBook = (storeId: string, params: { from?: string; to?: string; codes?: string[] }) =>
+    apiClient.download(`/api/v1/stores/${storeId}/reports/discount-book/export${discountBookQuery(params)}`);
