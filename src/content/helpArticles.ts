@@ -375,7 +375,7 @@ export const helpSections: HelpSection[] = [
                     ] },
                     { type: 'fields', items: [
                         { name: 'Discount an item (tag icon)', text: 'Tap the tag on a ticket line, choose the discount and, for **Senior Citizen / PWD**, whether they showed a Senior or PWD ID, then enter their name and ID number. If only some of the quantity is theirs, choose how many: that part moves to its own line. To give a second item to the same person, pick them under **For**.' },
-                        { name: 'Discount whole sale', text: 'Applies a discount to every item without its own discount. For Senior/PWD on a shared meal, enter how many diners there are and how many have the discount: only their share of the bill is discounted. Use 1 and 1 if the whole order is theirs.' },
+                        { name: 'Discount whole order', text: 'Applies a discount to every item without its own discount. For Senior/PWD on a shared meal, tick **Shared meal** and enter how many diners there are and how many have the discount: only their share of the bill is discounted. Leave it unticked if the whole order is theirs.' },
                         { name: 'How Senior/PWD is worked out', text: 'The VAT is removed first, then the rate is taken off the VAT-exclusive price, e.g. ₱112 → ₱100 without VAT → less 20% = ₱80. The ticket shows the discount and **Less VAT (exempt)** separately.' },
                         { name: 'VAT', text: 'Prices already include VAT; the ticket shows how much of the total is VAT, using the rate in **Settings → Tax & discounts**.' },
                         { name: 'Walk-in / channel', text: 'Channel tickets use the channel prices. Reports show channel sales and markup separately.' },
@@ -566,7 +566,7 @@ export const helpSections: HelpSection[] = [
                         { name: 'Senior Citizen / PWD', text: 'Set up for every store. At the POS the cashier picks **Senior Citizen** or **Person with Disability** and enters the name and ID, and reports keep the two separate. It can be turned off but not removed.' },
                         { name: 'Percentage', text: 'The law sets 20%. You can change it, e.g. to 5% for basic necessities in a grocery; a warning shows while it differs from the law. Past sales keep the rate they were rung up with.' },
                         { name: 'VAT-exempt', text: 'Removes the VAT before the percentage is taken off. On for Senior/PWD; usually off for your own discounts.' },
-                        { name: 'Applies to', text: '**Individual items**, **Whole sale**, or both.' },
+                        { name: 'Applies to', text: '**Individual items**, **Whole order**, or both.' },
                         { name: 'Holder name / ID number', text: 'Whether the cashier must enter them: **Required**, **Optional** or **Don\'t ask**.' },
                         { name: 'Round the discounted amount', text: 'Rounds the discounted total to a whole peso.' },
                         { name: 'Allow on channel orders', text: 'Lets the discount be used on Grab and other channel tickets.' },

@@ -3,7 +3,7 @@
         <form class="ad" @submit.prevent="submit">
             <header class="ad-head">
                 <div>
-                    <h3>{{ mode === 'LINE' ? 'Discount item' : 'Discount whole sale' }}</h3>
+                    <h3>{{ mode === 'LINE' ? 'Discount item' : 'Discount whole order' }}</h3>
                     <p v-if="mode === 'LINE' && item">{{ item.name }} · {{ item.qty }} × {{ formatMoney(item.unitPrice) }}</p>
                     <p v-else>Applies to every item without its own discount.</p>
                 </div>
@@ -53,7 +53,12 @@
                         </div>
                     </label>
 
-                    <div v-if="needsDiners" class="ad-row">
+                    <label v-if="needsDiners" class="ad-check">
+                        <input v-model="sharedMeal" type="checkbox" />
+                        <span>Shared meal (others at the table without {{ selected.code }})</span>
+                    </label>
+
+                    <div v-if="needsDiners && sharedMeal" class="ad-row">
                         <label class="ad-field">
                             <span>Diners at the table</span>
                             <input v-model.number="dinerCount" type="number" min="1" step="1" inputmode="numeric" />
@@ -63,7 +68,7 @@
                             <input v-model.number="holderCount" type="number" min="1" step="1" inputmode="numeric" />
                         </label>
                         <p class="ad-hint">
-                            For shared meals the discount covers their share of the bill. Use 1 and 1 if the whole order is theirs.
+                            The discount covers only their share of the bill.
                         </p>
                     </div>
 
@@ -150,6 +155,7 @@ const holderName = ref('');
 const holderIdNumber = ref('');
 const dinerCount = ref(1);
 const holderCount = ref(1);
+const sharedMeal = ref(false);
 const error = ref('');
 
 const selected = computed(() => props.types.find((type) => type.id === typeId.value) ?? null);
@@ -167,6 +173,7 @@ watch(
         holderIdNumber.value = '';
         dinerCount.value = 1;
         holderCount.value = 1;
+        sharedMeal.value = false;
         error.value = '';
         qty.value = 1;
     },
@@ -200,9 +207,9 @@ const submit = () => {
         error.value = `Enter a quantity from 1 to ${maxQty}.`;
         return;
     }
+    const diners = sharedMeal.value ? Math.floor(Number(dinerCount.value)) : 1;
+    const holders = sharedMeal.value ? Math.floor(Number(holderCount.value)) : 1;
     if (needsDiners.value) {
-        const diners = Math.floor(Number(dinerCount.value));
-        const holders = Math.floor(Number(holderCount.value));
         if (!(diners >= 1) || !(holders >= 1) || holders > diners) {
             error.value = 'Diners must be at least 1, and no fewer than those with the discount.';
             return;
@@ -230,7 +237,7 @@ const submit = () => {
         holderName: type.holderName === 'OFF' ? null : holderName.value.trim() || null,
         holderIdNumber: type.holderIdNumber === 'OFF' ? null : holderIdNumber.value.trim() || null,
         ...(needsDiners.value
-            ? { dinerCount: Math.floor(Number(dinerCount.value)), holderCount: Math.floor(Number(holderCount.value)) }
+            ? { dinerCount: diners, holderCount: holders }
             : {}),
     });
 };
@@ -401,6 +408,21 @@ const formatMoney = (value: number) => {
 .ad-stepper button:disabled {
     opacity: 0.4;
     cursor: not-allowed;
+}
+
+.ad-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--c-text, #0f172a);
+    cursor: pointer;
+}
+
+.ad-check input {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--c-accent, #0d9488);
 }
 
 .ad-hint {

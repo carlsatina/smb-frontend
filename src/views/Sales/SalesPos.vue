@@ -706,7 +706,7 @@
                             @click="openSaleDiscount"
                         >
                             <mdicon name="tag-plus-outline" size="14" />
-                            Discount whole sale
+                            Discount whole order
                         </button>
                         <template v-if="defaultTaxRate > 0">
                             <div class="summary-row net">
@@ -1688,7 +1688,7 @@ const holderLabel = (entry: SaleDiscountInput) => {
     const code = entry.holderType || type?.code || 'Discount';
     const who = entry.holderName?.trim();
     const share = entry.scope === 'SALE' && entry.dinerCount ? ` (${entry.holderCount}/${entry.dinerCount} diners)` : '';
-    return `${code}${who ? ` · ${who}` : entry.scope === 'SALE' ? ' · whole sale' : ''}${share}`;
+    return `${code}${who ? ` · ${who}` : entry.scope === 'SALE' ? ' · whole order' : ''}${share}`;
 };
 const discountLabel = (ref: string) => {
     const entry = ticketDiscounts.value.find((candidate) => candidate.ref === ref);

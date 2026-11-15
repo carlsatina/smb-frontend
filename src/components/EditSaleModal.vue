@@ -129,7 +129,7 @@
                                     class="edit-sale__link"
                                     @click="openDiscount('SALE')"
                                 >
-                                    Discount whole sale
+                                    Discount whole order
                                 </button>
                             </div>
                             <div v-else class="edit-sale__field">
@@ -462,7 +462,7 @@ const load = async (saleId: string) => {
             // Senior/PWD keeps the ID type it was rung up as.
             holderType: entry.code,
             ...(entry.dinerCount ? { dinerCount: entry.dinerCount, holderCount: entry.holderCount ?? 1 } : {}),
-            label: entry.holderName ? `${entry.code} · ${entry.holderName}` : `${entry.code} · ${entry.scope === 'SALE' ? 'whole sale' : entry.name}`,
+            label: entry.holderName ? `${entry.code} · ${entry.holderName}` : `${entry.code} · ${entry.scope === 'SALE' ? 'whole order' : entry.name}`,
             snapshot: {
                 code: entry.code,
                 name: entry.name,
@@ -605,7 +605,7 @@ const applyDiscount = (result: ApplyDiscountResult) => {
             holderIdNumber: result.holderIdNumber,
             ...(result.holderType ? { holderType: result.holderType } : {}),
             ...(result.dinerCount ? { dinerCount: result.dinerCount, holderCount: result.holderCount } : {}),
-            label: `${result.holderType || type?.code || 'Discount'} · ${result.holderName || (discountModal.mode === 'SALE' ? 'whole sale' : type?.name ?? '')}`,
+            label: `${result.holderType || type?.code || 'Discount'} · ${result.holderName || (discountModal.mode === 'SALE' ? 'whole order' : type?.name ?? '')}`,
         });
     }
     if (discountModal.mode === 'SALE') return;

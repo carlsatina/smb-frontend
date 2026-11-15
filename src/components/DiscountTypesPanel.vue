@@ -71,9 +71,9 @@
                     <label class="dt-field">
                         <span>Applies to</span>
                         <select v-model="card.draft.scope" :disabled="!canEdit">
-                            <option value="BOTH">Items or whole sale</option>
+                            <option value="BOTH">Items or whole order</option>
                             <option value="LINE">Individual items</option>
-                            <option value="SALE">Whole sale</option>
+                            <option value="SALE">Whole order</option>
                         </select>
                     </label>
                 </div>

@@ -790,7 +790,7 @@ const saleDiscountLines = (sale: SaleSummary) => {
         return sale.discount > 0 ? [{ key: 'manual', label: 'Discount', amount: sale.discount, title: 'Discount' }] : [];
     }
     return discounts.map((entry) => {
-        const who = entry.holderName || (entry.scope === 'SALE' ? 'whole sale' : entry.name);
+        const who = entry.holderName || (entry.scope === 'SALE' ? 'whole order' : entry.name);
         const share = entry.scope === 'SALE' && entry.dinerCount ? ` (${entry.holderCount}/${entry.dinerCount} diners)` : '';
         const saved = entry.amount + entry.vatRemoved;
         return {

@@ -316,7 +316,7 @@
                             <div class="st-section-header">
                                 <h2 class="st-section-title">Tax &amp; discounts</h2>
                                 <p class="st-section-sub">
-                                    The store's VAT rate, and the discounts cashiers can give on individual items or the whole sale.
+                                    The store's VAT rate, and the discounts cashiers can give on individual items or the whole order.
                                 </p>
                             </div>
                             <form class="st-form st-subform" @submit.prevent="saveSection('tax')">
