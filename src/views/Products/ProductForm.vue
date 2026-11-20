@@ -1,5 +1,5 @@
 <template>
-    <section class="product-page">
+    <section class="product-page" :class="{ 'product-page--has-floating-bar': hasUnsavedChanges }">
         <div class="product-shell">
             <header class="form-header">
                 <div class="form-header-main">
@@ -567,6 +567,25 @@
     </form>
         </div>
 
+        <Transition name="floating-bar">
+            <div v-if="hasUnsavedChanges" class="floating-actions-bar" role="region" aria-label="Unsaved changes">
+                <div class="floating-actions-status">
+                    <span class="floating-actions-dot" :class="{ 'floating-actions-dot--error': Boolean(formError) }" aria-hidden="true"></span>
+                    <span class="floating-actions-text" :class="{ 'floating-actions-text--error': Boolean(formError) }">
+                        {{ formError || 'You have unsaved changes' }}
+                    </span>
+                </div>
+                <div class="floating-actions-buttons">
+                    <button type="button" class="ghost-button ghost-button--sm" :disabled="isSaving" @click="goBack">
+                        Cancel
+                    </button>
+                    <button type="button" class="primary-button primary-button--sm" :disabled="saveDisabled" @click="save">
+                        {{ isSaving ? 'Saving…' : 'Save changes' }}
+                    </button>
+                </div>
+            </div>
+        </Transition>
+
         <IngredientModal
             noun="ingredient"
             :open="showIngredientModal"
@@ -661,6 +680,8 @@ const ingredientStock = ref<StockItem[]>([]);
 const stockLoading = ref(false);
 const stockError = ref('');
 const isSaving = ref(false);
+const initialProductSnapshot = ref<string | null>(null);
+const initialRecipeSnapshot = ref<string | null>(null);
 const showIngredientModal = ref(false);
 const showTypeChangeModal = ref(false);
 // Set while we programmatically revert form.type so the type watcher ignores it.
@@ -1134,6 +1155,47 @@ watch(
     { immediate: true }
 );
 
+const normalizeSnapshotNumber = (value: unknown) => {
+    const num = Number(value);
+    return Number.isFinite(num) ? num : 0;
+};
+
+const buildProductSnapshot = () =>
+    JSON.stringify({
+        name: form.value.name,
+        type: form.value.type,
+        sku: form.value.sku,
+        barcode: form.value.barcode,
+        price: normalizeSnapshotNumber(form.value.price),
+        cost: normalizeSnapshotNumber(form.value.cost),
+        unit: form.value.unit,
+        category: form.value.category,
+        subcategory: form.value.subcategory,
+        active: Boolean(form.value.active),
+        lowStockThreshold: normalizeSnapshotNumber(form.value.lowStockThreshold),
+        channelPrices: buildChannelPrices(),
+        unavailableChannels: [...buildUnavailableChannels()].sort(),
+    });
+
+const buildRecipeSnapshot = () =>
+    JSON.stringify(
+        form.value.type === 'RECIPE'
+            ? recipeLines.value.map((line) => ({
+                  ingredientId: line.ingredientId,
+                  qtyPerProductUnit: normalizeSnapshotNumber(line.qtyPerProductUnit),
+              }))
+            : []
+    );
+
+const hasUnsavedChanges = computed(() => {
+    if (!isEdit.value || initialProductSnapshot.value === null) return false;
+    if (buildProductSnapshot() !== initialProductSnapshot.value) return true;
+    if (initialRecipeSnapshot.value !== null && buildRecipeSnapshot() !== initialRecipeSnapshot.value) {
+        return true;
+    }
+    return false;
+});
+
 const loadProduct = async () => {
     if (!storeContext.currentStoreId || !productId.value) return;
     const data = await getProduct(storeContext.currentStoreId, productId.value);
@@ -1154,6 +1216,7 @@ const loadProduct = async () => {
         active: data.product.active ?? true,
         lowStockThreshold: data.product.lowStockThreshold ? Number(data.product.lowStockThreshold) : 0,
     };
+    initialProductSnapshot.value = buildProductSnapshot();
 };
 
 const loadIngredients = async () => {
@@ -1204,6 +1267,7 @@ const loadIngredientStock = async () => {
 const loadRecipeLines = async () => {
     if (!storeContext.currentStoreId || !productId.value || form.value.type !== 'RECIPE') {
         recipeLines.value = [];
+        initialRecipeSnapshot.value = buildRecipeSnapshot();
         return;
     }
     recipeLoading.value = true;
@@ -1216,6 +1280,7 @@ const loadRecipeLines = async () => {
             ingredientId: line.ingredientId,
             qtyPerProductUnit: Number(line.qtyPerProductUnit),
         }));
+        initialRecipeSnapshot.value = buildRecipeSnapshot();
     } catch (error) {
         recipeError.value = getErrorMessage(error) || 'Unable to load recipe lines.';
     } finally {
@@ -1311,6 +1376,7 @@ const saveRecipeLines = async () => {
             ingredientId: line.ingredientId,
             qtyPerProductUnit: Number(line.qtyPerProductUnit),
         }));
+        initialRecipeSnapshot.value = buildRecipeSnapshot();
         recipeSuccess.value = true;
     } catch (error) {
         recipeError.value = getErrorMessage(error) || 'Unable to save recipe lines.';
@@ -2416,6 +2482,84 @@ watch(
 }
 
 /* ============================================================
+   FLOATING UNSAVED CHANGES BAR (EDIT MODE)
+============================================================ */
+.product-page--has-floating-bar {
+    padding-bottom: 5.5rem;
+}
+
+.floating-actions-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 1.25rem;
+    transform: translateX(-50%);
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    width: min(680px, calc(100vw - 2rem));
+    padding: 0.75rem 1rem 0.75rem 1.15rem;
+    border-radius: 14px;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.floating-actions-status {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+}
+
+.floating-actions-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c-accent);
+    flex-shrink: 0;
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.18);
+}
+
+.floating-actions-dot--error {
+    background: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
+}
+
+.floating-actions-text {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--c-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.floating-actions-text--error {
+    color: #b91c1c;
+}
+
+.floating-actions-buttons {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.floating-bar-enter-active,
+.floating-bar-leave-active {
+    transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.floating-bar-enter-from,
+.floating-bar-leave-to {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+}
+
+/* ============================================================
    BUTTONS
 ============================================================ */
 .primary-button {
@@ -2592,5 +2736,25 @@ watch(
     .actions-buttons { width: 100%; }
     .actions-buttons .ghost-button,
     .actions-buttons .primary-button { flex: 1; justify-content: center; }
+
+    .product-page--has-floating-bar {
+        padding-bottom: 7.5rem;
+    }
+    .floating-actions-bar {
+        bottom: calc(64px + env(safe-area-inset-bottom));
+        width: calc(100vw - 1.5rem);
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.65rem;
+        padding: 0.75rem 0.9rem;
+    }
+    .floating-actions-buttons {
+        width: 100%;
+    }
+    .floating-actions-buttons .ghost-button,
+    .floating-actions-buttons .primary-button {
+        flex: 1;
+        justify-content: center;
+    }
 }
 </style>
