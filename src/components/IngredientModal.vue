@@ -38,7 +38,7 @@
                             <span>Cost per {{ form.unit }}</span>
                             <div class="ingr-prefix-wrap">
                                 <span class="ingr-prefix">{{ currencySymbol }}</span>
-                                <input class="ingr-has-prefix" v-model.number="form.costPerUnit" type="number" step="0.01" min="0" placeholder="0.00" />
+                                <input class="ingr-has-prefix" v-model.number="form.costPerUnit" type="number" step="0.0001" min="0" placeholder="0.00" />
                             </div>
                         </label>
                     </div>

@@ -151,7 +151,7 @@
                         </label>
                         <label class="field">
                             <span>Unit cost <em>optional</em></span>
-                            <input v-model.number="form.unitCost" type="number" step="0.01" min="0" :disabled="!canEdit" />
+                            <input v-model.number="form.unitCost" type="number" step="0.0001" min="0" :disabled="!canEdit" />
                         </label>
                     </div>
 

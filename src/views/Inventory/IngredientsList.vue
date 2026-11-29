@@ -201,7 +201,7 @@
                                             </div>
                                         </td>
                                         <td class="col-cost num">
-                                            {{ formatMoney(ingredient.costPerUnit) }}
+                                            {{ formatCost(ingredient.costPerUnit) }}
                                             <span class="cost-unit">/ {{ ingredient.unit }}</span>
                                         </td>
                                         <td class="col-purchase">
@@ -291,6 +291,7 @@ import IngredientModal from '@/components/IngredientModal.vue';
 import CsvActionsMenu from '@/components/CsvActionsMenu.vue';
 import CsvImportPreviewModal from '@/components/CsvImportPreviewModal.vue';
 import SkeletonLoader from '@/components/SkeletonLoader.vue';
+import { formatUnitCost } from '@/utils/money';
 
 const route = useRoute();
 const storeContext = useStoreContextStore();
@@ -594,6 +595,8 @@ const formatMoney = (value: number) => {
         return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(value || 0);
     }
 };
+
+const formatCost = (value: number) => formatUnitCost(value, storeContext.currentStore?.currency || 'USD');
 
 onMounted(async () => {
     try {

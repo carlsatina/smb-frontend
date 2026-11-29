@@ -101,7 +101,7 @@
                                         </div>
                                     </td>
                                     <td class="num">{{ formatQty(item.qtyReceived) }}</td>
-                                    <td class="num">{{ formatMoney(item.unitCost) }}</td>
+                                    <td class="num">{{ formatCost(item.unitCost) }}</td>
                                     <td class="num num--strong">{{ formatMoney(item.qtyReceived * item.unitCost) }}</td>
                                 </tr>
                             </tbody>
@@ -126,6 +126,7 @@ import { getPurchaseReceipt, PurchaseReceiptDetail } from '@/api/purchaseOrders'
 import { useToast } from '@/composables/useToast';
 import { useStoreContextStore } from '@/stores/storeContext';
 import SkeletonLoader from '@/components/SkeletonLoader.vue';
+import { formatUnitCost } from '@/utils/money';
 
 const route = useRoute();
 const router = useRouter();
@@ -153,6 +154,8 @@ const formatMoney = (value: number) => {
         return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(value || 0);
     }
 };
+
+const formatCost = (value: number) => formatUnitCost(value, storeContext.currentStore?.currency || 'USD');
 
 const formatQty = (value: number) => {
     if (!Number.isFinite(value)) return '0';

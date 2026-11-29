@@ -165,7 +165,7 @@
                                     <td class="num">{{ formatQty(item.qtyOrdered) }}</td>
                                     <td class="num" :class="{ 'num--muted': item.qtyReceived === 0 }">{{ formatQty(item.qtyReceived) }}</td>
                                     <td class="num" :class="{ 'num--done': item.qtyRemaining === 0 }">{{ formatQty(item.qtyRemaining) }}</td>
-                                    <td class="num">{{ formatMoney(item.unitCost) }}</td>
+                                    <td class="num">{{ formatCost(item.unitCost) }}</td>
                                     <td class="num num--strong">{{ formatMoney(item.qtyOrdered * item.unitCost) }}</td>
                                 </tr>
                             </tbody>
@@ -426,6 +426,7 @@ import { canAccess } from '@/utils/roleAccess';
 import { todayStr } from '@/utils/datetime';
 import ConfirmModal from '@/components/ConfirmModal.vue';
 import SkeletonLoader from '@/components/SkeletonLoader.vue';
+import { formatUnitCost } from '@/utils/money';
 
 const router = useRouter();
 const route = useRoute();
@@ -888,6 +889,8 @@ const formatMoney = (value: number) => {
         return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(value || 0);
     }
 };
+
+const formatCost = (value: number) => formatUnitCost(value, storeContext.currentStore?.currency || 'USD');
 
 onMounted(async () => {
     await storeContext.fetchStores();
