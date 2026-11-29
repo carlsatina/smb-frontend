@@ -73,6 +73,8 @@
                      schedule to punch in. -->
                 <TimeClockButton v-if="isAuthenticated && currentStoreId" />
 
+                <NotificationBell v-if="isAuthenticated" />
+
                 <!-- Profile button -->
                 <div v-if="isAuthenticated" ref="profileMenuRef" class="topnav__profile-wrap">
                     <button type="button" class="topnav__profile-btn" @click="toggleProfile">
@@ -298,6 +300,7 @@ import { useUserContextStore } from '@/stores/userContext';
 import { canAccess, FeatureKey, getDefaultRouteForStore } from '@/utils/roleAccess';
 import { useToast } from '@/composables/useToast';
 import TimeClockButton from '@/components/Navigation/TimeClockButton.vue';
+import NotificationBell from '@/components/Navigation/NotificationBell.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -317,6 +320,7 @@ const currentStoreName = computed(() => storeContext.currentStore?.name ?? 'No s
 const isWarehouse = computed(() => storeContext.currentStore?.storeType === 'WAREHOUSE');
 const canViewProducts = computed(() => canAccess(storeContext.currentStore, 'products'));
 const canViewInventory = computed(() => canAccess(storeContext.currentStore, 'inventory'));
+const canCountStock = computed(() => canAccess(storeContext.currentStore, 'stockCount'));
 const canViewPurchaseOrders = computed(() => canAccess(storeContext.currentStore, 'purchaseOrders'));
 const canViewSuppliers = computed(() => canAccess(storeContext.currentStore, 'purchaseOrders'));
 const canViewPos = computed(() => !isWarehouse.value && canAccess(storeContext.currentStore, 'salesPos'));
@@ -356,7 +360,8 @@ const primaryKeysByRole: Record<string, string[]> = {
     OWNER: ['reports', 'inventory', 'purchase-orders', 'daily-sales', 'ai-insights', 'schedule'],
     ADMIN: ['reports', 'inventory', 'purchase-orders', 'daily-sales', 'ai-insights', 'schedule'],
 };
-const defaultPrimaryKeys = ['pos', 'products', 'inventory', 'reports', 'daily-sales', 'schedule'];
+// Cashiers count at closing without inventory access, so Daily Stock is inline for them.
+const defaultPrimaryKeys = ['pos', 'products', 'inventory', 'daily-stock', 'reports', 'daily-sales', 'schedule'];
 
 const primaryKeys = computed(() => primaryKeysByRole[storeContext.currentStore?.role ?? ''] ?? defaultPrimaryKeys);
 
@@ -364,6 +369,7 @@ const allNavLinks = computed<NavLink[]>(() => [
     { key: 'pos', label: 'POS', icon: 'point-of-sale', route: 'pos', group: 'sell', visible: canViewPos.value },
     { key: 'products', label: 'Products', icon: 'package-variant', route: 'products', group: 'sell', visible: canViewProducts.value },
     { key: 'inventory', label: 'Inventory', icon: 'warehouse', route: 'inventory', group: 'sell', visible: canViewInventory.value },
+    { key: 'daily-stock', label: 'Daily Stock', icon: 'clipboard-check-outline', route: 'inventory/daily-stock', group: 'sell', visible: canCountStock.value },
     { key: 'ingredients', label: 'Items & Supplies', icon: 'food-apple-outline', route: 'ingredients', group: 'sell', visible: canViewInventory.value },
     { key: 'reports', label: 'Reports', icon: 'chart-line', route: 'reports', group: 'insights', visible: canViewReports.value },
     { key: 'daily-sales', label: 'Daily Sales', icon: 'cash-register', route: 'daily-sales', group: 'insights', visible: canViewDailySales.value },

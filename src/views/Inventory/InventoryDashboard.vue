@@ -56,6 +56,10 @@
                         <mdicon name="swap-horizontal" size="16" />
                         Transfer
                     </button>
+                    <button v-if="canCountStock" class="ghost-button" :disabled="!storeContext.currentStoreId" @click="goToDailyStock">
+                        <mdicon name="clipboard-list-outline" size="16" />
+                        Daily stock
+                    </button>
                     <button v-if="canAdjust" class="ghost-button" :disabled="!storeContext.currentStoreId" @click="goToSupplies">
                         <mdicon name="clipboard-check-outline" size="16" />
                         Supplies
@@ -461,6 +465,7 @@ const currentStoreLabel = computed(() => {
 });
 
 const canAdjust = computed(() => canAccess(storeContext.currentStore, 'inventoryAdjustments'));
+const canCountStock = computed(() => canAccess(storeContext.currentStore, 'stockCount'));
 
 // Transfers write stock into the destination, so only offer stores where the
 // user can manage stock (the API enforces the same rule).
@@ -638,6 +643,11 @@ const goToAdjustments = () => {
 const goToMovements = () => {
     if (!storeContext.currentStoreId) return;
     router.push(`/stores/${storeContext.currentStoreId}/inventory/movements`);
+};
+
+const goToDailyStock = () => {
+    if (!storeContext.currentStoreId) return;
+    router.push(`/stores/${storeContext.currentStoreId}/inventory/daily-stock`);
 };
 
 const goToSupplies = () => {

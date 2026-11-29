@@ -387,7 +387,7 @@
                                             v-model.number="line.unitCost"
                                             type="number"
                                             min="0"
-                                            step="0.01"
+                                            step="0.0001"
                                             class="line-input"
                                             aria-label="Unit cost"
                                             :disabled="line.qtyRemaining === 0 || !canReceive"

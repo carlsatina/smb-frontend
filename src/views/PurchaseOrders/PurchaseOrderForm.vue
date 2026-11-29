@@ -415,7 +415,10 @@ const syncLineCost = (line: { itemType: '' | 'PRODUCT' | 'INGREDIENT'; itemId: s
             if (hasPurchaseUnit) {
                 line.purchaseUnit = i.purchaseUnit!;
                 line.purchaseUnitSize = Number(i.purchaseUnitSize);
-                if (!line.unitCost) line.unitCost = Number(i.costPerUnit) * Number(i.purchaseUnitSize);
+                // Costs are stored to 4 decimals and the input steps by 0.0001, so the product must be too.
+                if (!line.unitCost) {
+                    line.unitCost = Math.round(Number(i.costPerUnit) * Number(i.purchaseUnitSize) * 10000) / 10000;
+                }
             } else {
                 line.purchaseUnit = '';
                 line.purchaseUnitSize = 1;

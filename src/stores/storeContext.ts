@@ -18,6 +18,8 @@ export type StoreSummary = {
     salesChannels: SalesChannel[];
     expenseCategoryOptions: string[];
     supplyCostBasis: 'PURCHASE' | 'USAGE';
+    // Daily stock counts are flagged when off by more than this % of expected.
+    countVariancePct: number;
     defaultTaxRate: number;
     defaultDiscount: number;
     cashierSalesHistoryLimit: number | null;

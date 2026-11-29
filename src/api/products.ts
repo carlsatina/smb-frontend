@@ -16,6 +16,9 @@ export type ProductPayload = {
     unavailableChannels?: string[];
     active?: boolean;
     lowStockThreshold?: number | null;
+    // Daily stock count discrepancy overrides; null = store default / no minimum.
+    countVariancePct?: number | null;
+    countVarianceMinQty?: number | null;
     recipeLines?: {
         ingredientId: string;
         qtyPerProductUnit: number;

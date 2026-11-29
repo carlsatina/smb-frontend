@@ -11,6 +11,7 @@ import StockAdjustments from '@/views/Inventory/StockAdjustments.vue'
 import InventoryMovements from '@/views/Inventory/InventoryMovements.vue'
 import IngredientsList from '@/views/Inventory/IngredientsList.vue'
 import SuppliesView from '@/views/Inventory/SuppliesView.vue'
+import DailyStockView from '@/views/Inventory/DailyStockView.vue'
 import SalesPos from '@/views/Sales/SalesPos.vue'
 import SalesHistory from '@/views/Sales/SalesHistory.vue'
 import PurchaseOrdersList from '@/views/PurchaseOrders/PurchaseOrdersList.vue'
@@ -110,6 +111,12 @@ const routes: Array<RouteRecordRaw> = [
     name: 'inventory-supplies',
     component: SuppliesView,
     meta: { requiresAuth: true, feature: 'inventoryAdjustments' }
+  },
+  {
+    path: '/stores/:storeId/inventory/daily-stock',
+    name: 'inventory-daily-stock',
+    component: DailyStockView,
+    meta: { requiresAuth: true, feature: 'stockCount' }
   },
   {
     path: '/stores/:storeId/inventory/movements',

@@ -7,6 +7,7 @@ export type PermissionKey =
     | 'discounts.viewHolders'
     | 'inventory.view'
     | 'inventory.manage'
+    | 'inventory.count'
     | 'reports.view'
     | 'ai.use'
     | 'expenses.manage'
@@ -31,14 +32,15 @@ const DEFAULT_PERMISSIONS: Record<Exclude<StoreRole, 'OWNER'>, PermissionKey[]> 
         'discounts.viewHolders',
         'inventory.view',
         'inventory.manage',
+        'inventory.count',
         'reports.view',
         'ai.use',
         'expenses.manage',
         'schedule.manage',
         'store.manage',
     ],
-    INVENTORY_MANAGER: ['inventory.view', 'inventory.manage', 'reports.view', 'expenses.manage'],
-    CASHIER: ['pos.use', 'expenses.manage'],
+    INVENTORY_MANAGER: ['inventory.view', 'inventory.manage', 'inventory.count', 'reports.view', 'expenses.manage'],
+    CASHIER: ['pos.use', 'expenses.manage', 'inventory.count'],
     VIEWER: ['inventory.view', 'reports.view'],
 };
 
@@ -60,6 +62,8 @@ const accessRules = {
     productsWrite: { anyOf: ['inventory.manage'] },
     inventory: { anyOf: ['inventory.view'] },
     inventoryAdjustments: { anyOf: ['inventory.manage'] },
+    // Counting is separate so cashiers can count without adjusting stock.
+    stockCount: { anyOf: ['inventory.count', 'inventory.manage'] },
     salesPos: { anyOf: ['pos.use'] },
     salesHistory: { member: true },
     salesVoid: { anyOf: ['sales.void'] },
@@ -93,6 +97,7 @@ const featureRouteMap: Record<FeatureKey, string> = {
     productsWrite: 'products',
     inventory: 'inventory',
     inventoryAdjustments: 'inventory-adjustments',
+    stockCount: 'inventory-daily-stock',
     salesPos: 'pos',
     salesHistory: 'sales',
     salesVoid: 'sales',

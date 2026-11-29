@@ -9,6 +9,9 @@ export type IngredientPayload = {
     costPerUnit: number;
     active?: boolean;
     lowStockThreshold?: number | null;
+    // Daily stock count discrepancy overrides; null = store default / no minimum.
+    countVariancePct?: number | null;
+    countVarianceMinQty?: number | null;
     purchaseUnit?: string | null;
     purchaseUnitSize?: number | null;
 };

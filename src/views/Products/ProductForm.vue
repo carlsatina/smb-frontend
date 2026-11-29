@@ -550,6 +550,17 @@
                         <span>Low stock threshold <em>alerts when stock falls to this level</em></span>
                         <input v-model.number="form.lowStockThreshold" type="number" step="0.01" min="0" />
                     </label>
+
+                    <div v-if="form.type === 'READY_MADE'" class="count-limit">
+                        <label class="field field--narrow">
+                            <span>Count off by more than (%) <em>blank = store's {{ storeCountVariancePct }}%</em></span>
+                            <input v-model.number="form.countVariancePct" type="number" step="0.5" min="0" max="100" :placeholder="`${storeCountVariancePct}`" />
+                        </label>
+                        <label class="field field--narrow">
+                            <span>And more than ({{ form.unit }}) <em>blank = no minimum</em></span>
+                            <input v-model.number="form.countVarianceMinQty" type="number" step="0.0001" min="0" placeholder="0" />
+                        </label>
+                    </div>
                 </div>
 
                 <!-- ── Save actions ── -->
@@ -860,7 +871,14 @@ const form = ref({
     subcategory: '',
     active: true,
     lowStockThreshold: 0,
+    // Daily Stock discrepancy limit; null/'' = store default / no minimum.
+    countVariancePct: null as number | '' | null,
+    countVarianceMinQty: null as number | '' | null,
 });
+
+const storeCountVariancePct = computed(() => storeContext.currentStore?.countVariancePct ?? 5);
+const toNullableNumber = (value: number | '' | null | undefined) =>
+    value === '' || value === null || value === undefined || !Number.isFinite(Number(value)) ? null : Number(value);
 
 // ── Sales channel prices (e.g. Grab). Blank = store price + channel markup. ──
 const productChannels = computed(() => activeChannels(storeContext.currentStore?.salesChannels));
@@ -1173,6 +1191,8 @@ const buildProductSnapshot = () =>
         subcategory: form.value.subcategory,
         active: Boolean(form.value.active),
         lowStockThreshold: normalizeSnapshotNumber(form.value.lowStockThreshold),
+        countVariancePct: toNullableNumber(form.value.countVariancePct),
+        countVarianceMinQty: toNullableNumber(form.value.countVarianceMinQty),
         channelPrices: buildChannelPrices(),
         unavailableChannels: [...buildUnavailableChannels()].sort(),
     });
@@ -1215,6 +1235,8 @@ const loadProduct = async () => {
         subcategory: data.product.subcategory ?? '',
         active: data.product.active ?? true,
         lowStockThreshold: data.product.lowStockThreshold ? Number(data.product.lowStockThreshold) : 0,
+        countVariancePct: data.product.countVariancePct != null ? Number(data.product.countVariancePct) : null,
+        countVarianceMinQty: data.product.countVarianceMinQty != null ? Number(data.product.countVarianceMinQty) : null,
     };
     initialProductSnapshot.value = buildProductSnapshot();
 };
@@ -1532,6 +1554,8 @@ const save = async () => {
         subcategory: (form.value.category && form.value.subcategory.trim()) || null,
         cost: normalizeOptionalNumber(form.value.cost),
         lowStockThreshold: normalizeOptionalNumber(form.value.lowStockThreshold),
+        countVariancePct: toNullableNumber(form.value.countVariancePct),
+        countVarianceMinQty: toNullableNumber(form.value.countVarianceMinQty),
         channelPrices: buildChannelPrices(),
         unavailableChannels: buildUnavailableChannels(),
         recipeLines: recipePayload,
@@ -2756,5 +2780,10 @@ watch(
         flex: 1;
         justify-content: center;
     }
+}
+.count-limit {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
 }
 </style>

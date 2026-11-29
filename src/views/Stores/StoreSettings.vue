@@ -134,6 +134,11 @@
                                         <input v-model.number="storeForm.lowStockThreshold" type="number" min="0" step="0.01" placeholder="0" :disabled="!canEdit" />
                                         <span class="st-field-hint">Default level at which an item is flagged as low stock.</span>
                                     </label>
+                                    <label class="st-field">
+                                        Count discrepancy threshold (%)
+                                        <input v-model.number="storeForm.countVariancePct" type="number" min="0" max="100" step="0.5" placeholder="5" :disabled="!canEdit" />
+                                        <span class="st-field-hint">A Daily Stock count is flagged, and owners notified, when it's off by more than this. Items can set their own limit.</span>
+                                    </label>
                                 </div>
                                 <label class="st-toggle-field">
                                     <input v-model="storeForm.allowNegativeStock" type="checkbox" :disabled="!canEdit" />
@@ -767,6 +772,7 @@ const storeForm = reactive({
     allowNegativeStock: false,
     supplyCostBasis: 'PURCHASE' as 'PURCHASE' | 'USAGE',
     lowStockThreshold: 0,
+    countVariancePct: 5,
     defaultTaxRate: 0,
     cashierSalesHistoryLimit: null as number | null,
     paymentMethods: ['CASH', 'CARD', 'TRANSFER', 'GCASH', 'MAYA', 'OTHER'] as string[],
@@ -866,7 +872,7 @@ const FORM_FIELDS = {
     profile: ['name', 'storeType', 'timezone', 'currency'],
     payment: ['paymentMethods'],
     tax: ['defaultTaxRate'],
-    stock: ['lowStockThreshold', 'allowNegativeStock'],
+    stock: ['lowStockThreshold', 'countVariancePct', 'allowNegativeStock'],
     expenses: ['supplyCostBasis'],
     access: ['cashierSalesHistoryLimit'],
 } as const satisfies Record<string, ReadonlyArray<keyof typeof storeForm>>;
@@ -1014,6 +1020,7 @@ const serverValues = () => {
         allowNegativeStock: store.allowNegativeStock,
         supplyCostBasis: store.supplyCostBasis ?? 'PURCHASE',
         lowStockThreshold: store.lowStockThreshold ?? 0,
+        countVariancePct: store.countVariancePct ?? 5,
         defaultTaxRate: store.defaultTaxRate ?? 0,
         cashierSalesHistoryLimit: store.cashierSalesHistoryLimit ?? null,
         paymentMethods: loadedMethods.length > 0 ? loadedMethods : ['CASH', 'CARD', 'TRANSFER', 'GCASH', 'MAYA', 'OTHER'],
@@ -1360,6 +1367,12 @@ const saveSection = async (section: FormSection) => {
         FORM_FIELDS[section].forEach((field) => {
             payload[field] = storeForm[field];
         });
+        if (section === 'stock') {
+            // A cleared threshold field means the default (the placeholder shows 5).
+            const pct = Number(storeForm.countVariancePct);
+            payload.countVariancePct = storeForm.countVariancePct === ('' as unknown) || !Number.isFinite(pct) ? 5 : pct;
+            storeForm.countVariancePct = payload.countVariancePct as number;
+        }
         if (section === 'payment') {
             const validMethodSet = new Set(allPaymentMethods.map((m) => m.value));
             const clean = storeForm.paymentMethods.filter((m) => validMethodSet.has(m));

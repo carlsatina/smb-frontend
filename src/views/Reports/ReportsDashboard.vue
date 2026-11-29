@@ -796,6 +796,8 @@
                         </template>
                     </section>
 
+                    <CountDiscrepancyCard :from="filters.from" :to="filters.to" />
+
                     <section class="report-card">
                         <div class="card-header">
                             <div>
@@ -988,6 +990,7 @@ import { useStoreContextStore } from '@/stores/storeContext';
 import { canAccess } from '@/utils/roleAccess';
 import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import DiscountBookCard from '@/components/DiscountBookCard.vue';
+import CountDiscrepancyCard from '@/components/CountDiscrepancyCard.vue';
 
 const route = useRoute();
 const router = useRouter();

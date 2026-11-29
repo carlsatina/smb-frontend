@@ -19,6 +19,7 @@ export const listStores = () => {
             salesChannels: SalesChannel[];
             expenseCategoryOptions: string[];
             supplyCostBasis: 'PURCHASE' | 'USAGE';
+            countVariancePct: number;
             defaultTaxRate: number;
             defaultDiscount: number;
             cashierSalesHistoryLimit: number | null;
@@ -69,6 +70,7 @@ export const updateStore = (
         cashierSalesHistoryLimit?: number | null;
         paymentMethods?: string[];
         supplyCostBasis?: 'PURCHASE' | 'USAGE';
+        countVariancePct?: number;
     }
 ) => {
     return apiClient.request<{ store: { id: string; name: string } }>(`/api/v1/stores/${storeId}`, {

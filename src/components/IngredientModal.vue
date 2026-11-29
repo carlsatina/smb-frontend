@@ -71,6 +71,26 @@
                         </label>
                     </div>
 
+                    <template v-if="form.category !== 'SUPPLY'">
+                        <div class="ingr-divider">
+                            <span>Count discrepancy limit <span class="ingr-optional">optional</span></span>
+                        </div>
+                        <p class="ingr-help">
+                            A Daily Stock count is flagged when it's off by more than both of these. Leave blank to use the
+                            store's {{ storeDefaultPct }}% and no minimum.
+                        </p>
+                        <div class="ingr-grid">
+                            <label class="ingr-field">
+                                <span>Off by more than (%)</span>
+                                <input v-model.number="form.countVariancePct" type="number" step="0.5" min="0" max="100" :placeholder="`${storeDefaultPct}`" />
+                            </label>
+                            <label class="ingr-field">
+                                <span>And more than ({{ form.unit }})</span>
+                                <input v-model.number="form.countVarianceMinQty" type="number" step="0.0001" min="0" placeholder="0" />
+                            </label>
+                        </div>
+                    </template>
+
                     <div class="ingr-footer">
                         <button type="button" class="ingr-btn-ghost" @click="close">Cancel</button>
                         <button type="submit" class="ingr-btn-primary" :disabled="saving || !form.name">
@@ -125,7 +145,15 @@ const form = ref({
     costPerUnit: 0,
     purchaseUnit: '',
     purchaseUnitSize: null as number | null,
+    countVariancePct: null as number | '' | null,
+    countVarianceMinQty: null as number | '' | null,
 });
+
+const storeDefaultPct = computed(() => storeContext.currentStore?.countVariancePct ?? 5);
+
+// Blank inputs come back as '' from v-model.number; blank means "use the default".
+const toNullableNumber = (value: number | '' | null | undefined) =>
+    value === '' || value === null || value === undefined || !Number.isFinite(Number(value)) ? null : Number(value);
 
 const saving = ref(false);
 const error = ref('');
@@ -151,6 +179,8 @@ const resetForm = () => {
             costPerUnit: Number(props.ingredient.costPerUnit) || 0,
             purchaseUnit: props.ingredient.purchaseUnit || '',
             purchaseUnitSize: props.ingredient.purchaseUnitSize != null ? Number(props.ingredient.purchaseUnitSize) : null,
+            countVariancePct: props.ingredient.countVariancePct != null ? Number(props.ingredient.countVariancePct) : null,
+            countVarianceMinQty: props.ingredient.countVarianceMinQty != null ? Number(props.ingredient.countVarianceMinQty) : null,
         };
     } else {
         form.value = {
@@ -160,6 +190,8 @@ const resetForm = () => {
             costPerUnit: 0,
             purchaseUnit: '',
             purchaseUnitSize: null,
+            countVariancePct: null,
+            countVarianceMinQty: null,
         };
     }
     error.value = '';
@@ -196,6 +228,8 @@ const submit = async () => {
         costPerUnit: Number(form.value.costPerUnit) || 0,
         purchaseUnit,
         purchaseUnitSize: purchaseUnit && form.value.purchaseUnitSize ? Number(form.value.purchaseUnitSize) : null,
+        countVariancePct: toNullableNumber(form.value.countVariancePct),
+        countVarianceMinQty: toNullableNumber(form.value.countVarianceMinQty),
     };
 
     try {
