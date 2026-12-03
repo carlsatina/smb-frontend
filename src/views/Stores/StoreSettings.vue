@@ -623,8 +623,8 @@
                             </form>
                         </section>
 
-                        <!-- ── MCP server (owner only) ── -->
-                        <section v-if="activeSection === 'mcp' && isOwner && currentStore" class="st-section">
+                        <!-- ── MCP server (owners and admins) ── -->
+                        <section v-if="activeSection === 'mcp' && canUseMcp && currentStore" class="st-section">
                             <div class="st-section-header">
                                 <h2 class="st-section-title">MCP server</h2>
                                 <p class="st-section-sub">
@@ -861,7 +861,7 @@ const sidebarGroups = computed(() => [
         label: 'Integrations',
         items: [
             { id: 'ai' as const, label: 'AI integration', icon: 'robot-outline' },
-            ...(isOwner.value ? [{ id: 'mcp' as const, label: 'MCP server', icon: 'connection' }] : []),
+            ...(canUseMcp.value ? [{ id: 'mcp' as const, label: 'MCP server', icon: 'connection' }] : []),
         ],
     },
 ]);
@@ -975,6 +975,8 @@ const currentStore = computed(() => {
 const canEdit = computed(() => hasPermission(currentStore.value, 'store.manage'));
 const canArchive = computed(() => currentStore.value?.role === 'OWNER');
 const isOwner = canArchive;
+// Owners and admins can connect AI apps over MCP (matches backend MCP_ROLES).
+const canUseMcp = computed(() => ['OWNER', 'ADMIN'].includes(currentStore.value?.role ?? ''));
 
 const timezoneOptions = computed(() => {
     if (storeForm.timezone && !baseTimezoneOptions.includes(storeForm.timezone)) {

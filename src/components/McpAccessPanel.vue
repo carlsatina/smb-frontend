@@ -126,7 +126,7 @@
                     </label>
                 </div>
                 <span class="mcp-stores-hint">
-                    One connection covers every store you tick. Only stores you own are listed.
+                    One connection covers every store you tick. Only stores where you're the owner or an admin are listed.
                     <button type="button" class="mcp-link" @click="toggleAllStores">
                         {{ form.storeIds.length === ownedStores.length ? 'Only this store' : 'Select all' }}
                     </button>
@@ -234,7 +234,8 @@ const props = defineProps<{ storeId: string }>();
 const { showToast } = useToast();
 const storeContext = useStoreContextStore();
 
-const ownedStores = computed(() => storeContext.stores.filter((store) => store.role === 'OWNER'));
+// Stores this user may connect: ones they own or administer (matches backend MCP_ROLES).
+const ownedStores = computed(() => storeContext.stores.filter((store) => ['OWNER', 'ADMIN'].includes(store.role)));
 
 const serverUrl = mcpServerUrl();
 const tokens = ref<McpToken[]>([]);

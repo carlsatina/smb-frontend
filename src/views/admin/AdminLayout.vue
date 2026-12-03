@@ -5,7 +5,7 @@
                 <span class="adm-logo">Platform Admin</span>
             </div>
             <nav class="adm-nav">
-                <RouterLink class="adm-nav-item" :to="{ name: 'admin-dashboard' }" active-class="adm-nav-item--active">
+                <RouterLink class="adm-nav-item" :to="{ name: 'admin-dashboard' }" exact-active-class="adm-nav-item--active">
                     <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path d="M2 10a8 8 0 1116 0A8 8 0 012 10zm8-5a1 1 0 00-1 1v4a1 1 0 00.293.707l2.5 2.5a1 1 0 001.414-1.414L11 9.586V6a1 1 0 00-1-1z"/></svg>
                     Dashboard
                 </RouterLink>
