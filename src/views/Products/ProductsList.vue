@@ -22,6 +22,19 @@
             @cancel="cancelImport"
             @update:show="showImportPreview = $event"
         />
+        <ProductDetailDrawer
+            :product-id="selectedProductId"
+            :store-id="drawerStoreId"
+            :initial="selectedProduct"
+            :can-write="canWrite"
+            :has-prev="selectedIndex > 0"
+            :has-next="selectedIndex >= 0 && selectedIndex < filteredProducts.length - 1"
+            @close="closeProduct"
+            @edit="editProduct"
+            @delete="removeProduct"
+            @navigate="stepProduct"
+            @updated="applyProductUpdate"
+        />
         <div class="product-shell">
 
             <!-- HEADER -->
@@ -168,8 +181,13 @@
                                     <tr
                                         v-for="product in paginatedProducts"
                                         :key="product.id"
-                                        :class="{ 'row-clickable': canWrite }"
-                                        @click="canWrite && editProduct(product.id)"
+                                        class="row-clickable"
+                                        :class="{ 'row-selected': product.id === selectedProductId }"
+                                        :data-product-id="product.id"
+                                        tabindex="0"
+                                        :aria-current="product.id === selectedProductId ? 'true' : undefined"
+                                        @click="openProduct(product.id)"
+                                        @keydown.enter.self="openProduct(product.id)"
                                     >
                                         <td class="col-name">
                                             <div class="product-name">
@@ -265,16 +283,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import PullToRefresh from '@/components/PullToRefresh.vue';
 import { useRoute, useRouter } from 'vue-router';
-import { deleteProduct, exportProducts, importProducts, ImportResult, listProducts } from '@/api/products';
+import { deleteProduct, exportProducts, importProducts, ImportResult, listProducts, type ProductResponse } from '@/api/products';
 import { useStoreContextStore } from '@/stores/storeContext';
 import { canAccess } from '@/utils/roleAccess';
 import ConfirmModal from '@/components/ConfirmModal.vue';
 import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import CsvActionsMenu from '@/components/CsvActionsMenu.vue';
 import CsvImportPreviewModal from '@/components/CsvImportPreviewModal.vue';
+import ProductDetailDrawer from './ProductDetailDrawer.vue';
 
 type ProductRow = {
     id: string;
@@ -440,6 +459,61 @@ const editProduct = (productId: string) => {
     router.push(`/stores/${storeContext.currentStoreId}/products/${productId}/edit`);
 };
 
+// Product detail drawer — the open product lives in ?product= so it survives
+// refresh and can be linked to.
+const selectedProductId = computed(() => {
+    const value = route.query.product;
+    return typeof value === 'string' && value ? value : null;
+});
+const selectedProduct = computed(() =>
+    products.value.find((p) => p.id === selectedProductId.value) ?? null
+);
+// The URL's store is the source of truth: on a deep link the store context
+// still points at the previously used store until onMounted switches it.
+const drawerStoreId = computed(() =>
+    (route.params.storeId as string | undefined) || storeContext.currentStoreId
+);
+const selectedIndex = computed(() =>
+    filteredProducts.value.findIndex((p) => p.id === selectedProductId.value)
+);
+
+const openProduct = (productId: string) => {
+    if (productId === selectedProductId.value) return;
+    router.replace({ query: { ...route.query, product: productId } });
+};
+
+const closeProduct = () => {
+    const previous = selectedProductId.value;
+    const query = { ...route.query };
+    delete query.product;
+    router.replace({ query });
+    // Return focus to the row the drawer was opened from.
+    nextTick(() => {
+        if (previous) {
+            document.querySelector<HTMLElement>(`[data-product-id="${previous}"]`)?.focus({ preventScroll: true });
+        }
+    });
+};
+
+// Keep the list row in sync with edits made inside the drawer.
+const applyProductUpdate = (updated: ProductResponse) => {
+    const index = products.value.findIndex((p) => p.id === updated.id);
+    if (index === -1) return;
+    products.value[index] = { ...products.value[index], ...(updated as unknown as ProductRow) };
+};
+
+const stepProduct = (step: -1 | 1) => {
+    const next = filteredProducts.value[selectedIndex.value + step];
+    if (!next) return;
+    // Keep the highlighted row on the visible page.
+    const nextIndex = selectedIndex.value + step;
+    page.value = Math.floor(nextIndex / pageSize.value) + 1;
+    openProduct(next.id);
+    nextTick(() => {
+        document.querySelector(`[data-product-id="${next.id}"]`)?.scrollIntoView({ block: 'nearest' });
+    });
+};
+
 const removeProduct = (productId: string) => {
     if (!storeContext.currentStoreId || !canWrite.value) return;
     const product = products.value.find((p) => p.id === productId);
@@ -452,7 +526,9 @@ const confirmDelete = async () => {
     if (!storeContext.currentStoreId || !productToDelete.value) return;
     isDeleting.value = true;
     try {
-        await deleteProduct(storeContext.currentStoreId, productToDelete.value.id);
+        const deletedId = productToDelete.value.id;
+        await deleteProduct(storeContext.currentStoreId, deletedId);
+        if (deletedId === selectedProductId.value) closeProduct();
         showDeleteModal.value = false;
         productToDelete.value = null;
         await loadProducts();
@@ -578,6 +654,10 @@ onMounted(async () => {
             storeContext.setCurrentStore(routeStoreId);
         }
         await loadProducts();
+        // Deep link (?product=…): show the page that holds the open row.
+        if (selectedIndex.value >= 0) {
+            page.value = Math.floor(selectedIndex.value / pageSize.value) + 1;
+        }
     } catch {
         isLoading.value = false;
     }
@@ -606,6 +686,12 @@ watch(() => filteredProducts.value.length, () => {
 watch(() => storeContext.currentStoreId, async () => {
     page.value = 1;
     await loadProducts();
+    // Store switchers navigate without the query, which already closes the
+    // drawer; this covers any other switch so a product from another store
+    // never stays open.
+    if (selectedProductId.value && !products.value.some((p) => p.id === selectedProductId.value)) {
+        closeProduct();
+    }
 });
 </script>
 
@@ -935,6 +1021,12 @@ watch(() => storeContext.currentStoreId, async () => {
 .product-table tbody tr:last-child { border-bottom: none; }
 .product-table tbody tr:hover { background: #f8fafc; }
 .product-table tbody tr.row-clickable { cursor: pointer; }
+.product-table tbody tr.row-clickable:focus-visible { outline: 2px solid var(--c-accent); outline-offset: -2px; }
+.product-table tbody tr.row-selected,
+.product-table tbody tr.row-selected:hover {
+    background: rgba(13, 148, 136, 0.07);
+    box-shadow: inset 3px 0 0 var(--c-accent);
+}
 
 .product-table tbody td {
     padding: 0.55rem 0.75rem;
