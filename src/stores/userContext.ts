@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { getMe } from '@/api/auth';
+import { setMonitoringUser } from '@/monitoring';
 
 export type UserProfile = {
     id: string;
@@ -38,6 +39,7 @@ export const useUserContextStore = defineStore('userContext', {
                 };
                 this.features = (data.user.features as string[]) ?? [];
                 this.hasLoaded = true;
+                setMonitoringUser(data.user.id);
             } catch (error) {
                 this.profile = null;
                 this.features = [];
@@ -53,6 +55,7 @@ export const useUserContextStore = defineStore('userContext', {
         },
         clear() {
             this.$reset();
+            setMonitoringUser(null);
         },
     },
 });
