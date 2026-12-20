@@ -47,5 +47,9 @@
     "typescript": "^5.9.3",
     "vite": "^7.3.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "tar": "^8.1.10",
+    "minimatch": "^10.2.5"
   }
 }
