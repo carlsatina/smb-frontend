@@ -41,7 +41,7 @@
     "@vue/compiler-sfc": "^3.5.26",
     "@vue/test-utils": "^2.4.6",
     "autoprefixer": "^10.4.21",
-    "jsdom": "^26.1.0",
+    "jsdom": "^29.1.1",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.9.3",
@@ -50,6 +50,7 @@
   },
   "overrides": {
     "tar": "^8.1.10",
-    "minimatch": "^10.2.5"
+    "minimatch": "^10.2.5",
+    "plist": "^5.0.1"
   }
 }
